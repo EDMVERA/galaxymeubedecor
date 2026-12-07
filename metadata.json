@@ -1,0 +1,6 @@
+{
+  "name": "GALASSY MEUBLE DÉCOR — Mobilier & Décoration",
+  "description": "Conception, confection et vente de meubles personnalisables par GALASSY MEUBLE DÉCOR à Abomey-Calavi (Bénin). Paiement comptant ou à crédit (1/3 à la commande, solde jusqu'à 6 mois).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
