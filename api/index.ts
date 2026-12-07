@@ -1089,7 +1089,7 @@ export function attachApiRoutes(app: express.Express): void {
             `- ${it.qty}x ${it.nom} (${it.categorie}) : ${it.unitPrice !== null ? formatFcfaServer(it.unitPrice) : 'Prix sur demande'}`
         ),
         '',
-        `Total estimé : ${total > 0 ? formatFcfaServer(total) : 'Prix sur demande'}${hasQuote ? ' (+ articles sur demande)' : ''}`,
+        `Total estimé : ${total > 0 ? `${formatFcfaServer(total)}${hasQuote ? ' (+ articles sur demande)' : ''}` : 'Prix sur demande'}`,
       ];
 
       if (payMode === 'credit' && total > 0) {
@@ -1098,6 +1098,8 @@ export function attachApiRoutes(app: express.Express): void {
         lines.push(`Acompte 1/3 à la commande : ${formatFcfaServer(plan.avance)}`);
         lines.push(`Reste (${plan.months} mensualités) : ${plan.echeances.map((e) => `M${e.mois}: ${formatFcfaServer(e.montant)}`).join(' | ')}`);
         lines.push(`(${settings.creditNote})`);
+      } else if (payMode === 'credit') {
+        lines.push(`Mode de paiement : Crédit 1/3 + ${safeMonths} mois (après confirmation du devis avec conseiller)`);
       } else {
         lines.push('Mode de paiement : Comptant (paiement en personne au showroom ou avec conseiller)');
       }

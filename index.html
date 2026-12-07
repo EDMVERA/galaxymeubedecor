@@ -693,7 +693,7 @@
       color: var(--christmas-red); font-size: 0.875rem; font-weight: 700;
       margin: 6px 0 0; display: none;
     }
-    .sim-error-msg.is-shown { display: block; }
+    .sim-error-msg:not(:empty), .sim-error-msg.is-shown { display: block; }
 
     @media (max-width: 1024px) {
       .credit-grid { grid-template-columns: 1fr; gap: 24px; }
@@ -2132,6 +2132,45 @@
     function isValidPhone(value) {
       const digits = String(value || '').replace(/[^\d]/g, '');
       return digits.length >= 8 && digits.length <= 15;
+    }
+
+    function sanitizePlainClient(value, maxLen = 240) {
+      return String(value ?? '')
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
+        .replace(/[<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen);
+    }
+
+    function setErrorMsg(el, msg) {
+      if (!el) return;
+      const text = String(msg || '').trim();
+      el.textContent = text;
+      el.classList.toggle('is-shown', Boolean(text));
+    }
+
+    async function postJsonSafe(url, payload, timeoutMs = 6000) {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          data = {};
+        }
+        return { res, data, hasJson: Boolean(data && typeof data === 'object' && Object.keys(data).length > 0) };
+      } finally {
+        clearTimeout(tid);
+      }
     }
 
     function withClickLock(el, handler, delayMs = 450) {
@@ -3752,8 +3791,16 @@
       remarque: '',
       payMode: 'comptant',
       creditMonths: 6,
-      lastRef: ''
+      lastRef: '',
+      serverSummary: '',
+      serverWhatsappUrl: ''
     };
+
+    function resetServerOrderCache() {
+      checkoutState.lastRef = '';
+      checkoutState.serverSummary = '';
+      checkoutState.serverWhatsappUrl = '';
+    }
 
     function saveCart() {
       cartItems = sanitizeCartItems(cartItems);
@@ -3778,6 +3825,7 @@
       if (existing) existing.qty = Math.min(99, existing.qty + safeQty);
       else cartItems.push({ id: p.id, qty: safeQty });
       checkoutState.step = 0;
+      resetServerOrderCache();
       saveCart();
       renderCartDrawer();
       showToast(`${p.nom} ajouté au panier`);
@@ -3789,6 +3837,7 @@
       if (!canonical) return;
       const existing = cartItems.find((i) => i.id === canonical.id);
       if (!existing) cartItems.push({ id: canonical.id, qty: 1 });
+      resetServerOrderCache();
       saveCart();
       checkoutState.payMode = 'credit';
       checkoutState.step = 1;
@@ -3820,9 +3869,19 @@
     function buildOrderSummaryText() {
       const { total, hasQuote } = getCartTotals();
       const safeMonths = Math.max(CONFIG.CREDIT.minMonths, Math.min(CONFIG.CREDIT.maxMonths, Math.round(Number(checkoutState.creditMonths) || 6)));
+      const cleanNom = sanitizePlainClient(checkoutState.nom, 100);
+      const cleanTel = sanitizePlainClient(checkoutState.tel, 30);
+      const cleanQuartier = sanitizePlainClient(checkoutState.quartier, 140) || 'Non précisé';
+      const cleanRetrait = checkoutState.retrait === 'Retrait au Showroom Calavi-Kpota'
+        ? 'Retrait au Showroom Calavi-Kpota'
+        : 'Livraison';
+      const cleanRemarque = sanitizePlainClient(checkoutState.remarque, 500);
+      const totalLabel = total > 0
+        ? `${formatFCFA(total)}${hasQuote ? ' (+ articles sur demande)' : ''}`
+        : 'Prix sur demande';
       const lines = [
         `Bonjour Galassy Meuble Décor,`,
-        `Commande réf. ${checkoutState.lastRef}`,
+        `Commande réf. ${checkoutState.lastRef || generateOrderRef()}`,
         ``,
         `Articles :`,
         ...cartItems.map((it) => {
@@ -3830,7 +3889,7 @@
           return `- ${it.qty}x ${p.nom} (${p.categorie}) : ${formatFCFA(getDiscountedPrice(p.prix))}`;
         }),
         ``,
-        `Total estimé : ${formatFCFA(total)}${hasQuote ? ' (+ articles sur demande)' : ''}`
+        `Total estimé : ${totalLabel}`
       ];
 
       if (checkoutState.payMode === 'credit' && total > 0) {
@@ -3839,16 +3898,19 @@
         lines.push(`Acompte 1/3 à la commande : ${formatFCFA(plan.avance)}`);
         lines.push(`Reste (${plan.months} mensualités) : ${plan.echeances.map((e) => `M${e.mois}: ${formatFCFA(e.montant)}`).join(' | ')}`);
         lines.push(`(${CONFIG.CREDIT.note})`);
+      } else if (checkoutState.payMode === 'credit') {
+        lines.push(`Mode de paiement : Crédit 1/3 + ${safeMonths} mois (après confirmation du devis avec conseiller)`);
       } else {
         lines.push(`Mode de paiement : Comptant (paiement en personne au showroom ou avec conseiller)`);
       }
 
       lines.push(``);
-      lines.push(`Client : ${checkoutState.nom}`);
-      lines.push(`Téléphone : ${checkoutState.tel}`);
-      lines.push(`Ville / Quartier : ${checkoutState.quartier || 'Non précisé'}`);
-      lines.push(`Réception : ${checkoutState.retrait}`);
-      if (checkoutState.remarque) lines.push(`Remarque : ${checkoutState.remarque}`);
+      lines.push(`Délai de fabrication : 20 jours`);
+      lines.push(`Client : ${cleanNom}`);
+      lines.push(`Téléphone : ${cleanTel}`);
+      lines.push(`Ville / Quartier : ${cleanQuartier}`);
+      lines.push(`Réception : ${cleanRetrait}`);
+      if (cleanRemarque) lines.push(`Remarque : ${cleanRemarque}`);
       return lines.join('\n');
     }
 
@@ -3904,17 +3966,20 @@
           `;
           info.querySelector('[data-del]').addEventListener('click', () => {
             cartItems = cartItems.filter((x) => x.id !== it.id);
+            resetServerOrderCache();
             saveCart();
             renderCartDrawer();
           });
           info.querySelector('[data-dec]').addEventListener('click', () => {
             if (it.qty > 1) it.qty -= 1;
             else cartItems = cartItems.filter((x) => x.id !== it.id);
+            resetServerOrderCache();
             saveCart();
             renderCartDrawer();
           });
           info.querySelector('[data-inc]').addEventListener('click', () => {
             if (it.qty < 99) it.qty += 1;
+            resetServerOrderCache();
             saveCart();
             renderCartDrawer();
           });
@@ -3984,36 +4049,42 @@
         `;
         document.getElementById('co-back-0').addEventListener('click', () => { checkoutState.step = 0; renderCartDrawer(); });
         withClickLock(document.getElementById('co-next-2'), () => {
-          const nom = document.getElementById('co-nom').value.trim();
-          const tel = document.getElementById('co-tel').value.trim();
-          const q = document.getElementById('co-quartier').value.trim();
+          const nom = sanitizePlainClient(document.getElementById('co-nom').value, 100);
+          const tel = sanitizePlainClient(document.getElementById('co-tel').value, 30);
+          const q = sanitizePlainClient(document.getElementById('co-quartier').value, 140);
           const errEl = document.getElementById('co-step1-error');
           if (nom.length < 2) {
-            if (errEl) errEl.textContent = 'Veuillez saisir votre nom complet (au moins 2 caractères).';
+            setErrorMsg(errEl, 'Veuillez saisir votre nom complet (au moins 2 caractères).');
+            document.getElementById('co-nom')?.focus();
             showToast('Nom complet requis');
             return;
           }
           if (!isValidPhone(tel)) {
-            if (errEl) errEl.textContent = 'Veuillez saisir un numéro de téléphone valide (au moins 8 chiffres).';
+            setErrorMsg(errEl, 'Veuillez saisir un numéro de téléphone valide (8 à 15 chiffres).');
+            document.getElementById('co-tel')?.focus();
             showToast('Numéro de téléphone invalide');
             return;
           }
           if (q.length < 2) {
-            if (errEl) errEl.textContent = 'Veuillez préciser votre ville ou quartier.';
+            setErrorMsg(errEl, 'Veuillez préciser votre ville ou quartier.');
+            document.getElementById('co-quartier')?.focus();
             showToast('Ville ou quartier requis');
             return;
           }
-          if (errEl) errEl.textContent = '';
+          setErrorMsg(errEl, '');
           checkoutState.nom = nom;
           checkoutState.tel = tel;
           checkoutState.quartier = q;
           checkoutState.retrait = document.getElementById('co-retrait').value;
-          checkoutState.remarque = document.getElementById('co-rem').value.trim();
+          checkoutState.remarque = sanitizePlainClient(document.getElementById('co-rem').value, 500);
+          resetServerOrderCache();
           checkoutState.step = 2;
           renderCartDrawer();
         });
       } else if (checkoutState.step === 2) {
         titleEl.textContent = 'Étape 2/3 · Mode de paiement';
+        const minM = Math.max(1, Number(CONFIG.CREDIT.minMonths) || 1);
+        const maxM = Math.max(minM, Number(CONFIG.CREDIT.maxMonths) || 6);
         const plan = computeCreditPlan(total, checkoutState.creditMonths);
         bodyEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:12px;">
@@ -4022,7 +4093,7 @@
               <div class="tabular" style="font-size:0.875rem;opacity:0.88;margin-top:2px;">Total : ${formatFCFA(total)}</div>
             </button>
             <button type="button" id="pay-opt-credit" class="choice-btn ${checkoutState.payMode === 'credit' ? 'is-selected' : ''}">
-              <div>Payer à crédit (1/3 + jusqu’à 6 mois)</div>
+              <div>Payer à crédit (1/3 + jusqu’à ${maxM} mois)</div>
               <div class="tabular" style="font-size:0.875rem;opacity:0.88;margin-top:2px;">Acompte 1/3 : ${formatFCFA(plan.avance)}</div>
             </button>
             ${checkoutState.payMode === 'credit' && total > 0 ? `
@@ -4031,7 +4102,7 @@
                   <label for="co-credit-range">Durée souhaitée</label>
                   <span id="co-credit-months" class="tabular" style="color:var(--brass-dark);">${plan.months} mois</span>
                 </div>
-                <input id="co-credit-range" class="gmd-slider" type="range" min="1" max="6" step="1" value="${plan.months}" />
+                <input id="co-credit-range" class="gmd-slider" type="range" min="${minM}" max="${maxM}" step="1" value="${plan.months}" />
                 <div id="co-credit-schedule" class="sim-timeline" style="margin-top:10px;">
                   ${plan.echeances.map((e) => `<div class="sim-month-chip"><strong>M${e.mois}</strong> <span class="tabular">${formatFCFA(e.montant)}</span></div>`).join('')}
                 </div>
@@ -4045,63 +4116,108 @@
           </div>
         `;
         footEl.innerHTML = `
+          <p id="co-foot-error" class="sim-error-msg" role="alert" style="margin:0 0 8px;"></p>
           <div style="display:flex;gap:8px;">
             <button type="button" id="co-back-1" class="btn-outline" style="flex:0.6;">Retour</button>
             <button type="button" id="co-next-3" class="btn-primary" style="flex:1.4;">Voir le récapitulatif →</button>
           </div>
         `;
-        document.getElementById('pay-opt-cash').addEventListener('click', () => { checkoutState.payMode = 'comptant'; checkoutState.serverSummary = ''; renderCartDrawer(); });
-        document.getElementById('pay-opt-credit').addEventListener('click', () => { checkoutState.payMode = 'credit'; checkoutState.serverSummary = ''; renderCartDrawer(); });
+        document.getElementById('pay-opt-cash').addEventListener('click', () => { checkoutState.payMode = 'comptant'; resetServerOrderCache(); renderCartDrawer(); });
+        document.getElementById('pay-opt-credit').addEventListener('click', () => { checkoutState.payMode = 'credit'; resetServerOrderCache(); renderCartDrawer(); });
         const cr = document.getElementById('co-credit-range');
         if (cr) {
           cr.addEventListener('input', () => {
             checkoutState.creditMonths = Number(cr.value);
-            checkoutState.serverSummary = '';
-            renderCartDrawer();
+            resetServerOrderCache();
+            const livePlan = computeCreditPlan(total, checkoutState.creditMonths);
+            const mLbl = document.getElementById('co-credit-months');
+            const sched = document.getElementById('co-credit-schedule');
+            if (mLbl) mLbl.textContent = `${livePlan.months} mois`;
+            if (sched) {
+              sched.innerHTML = livePlan.echeances
+                .map((e) => `<div class="sim-month-chip"><strong>M${e.mois}</strong> <span class="tabular">${formatFCFA(e.montant)}</span></div>`)
+                .join('');
+            }
           });
         }
         document.getElementById('co-back-1').addEventListener('click', () => { checkoutState.step = 1; renderCartDrawer(); });
         const next3Btn = document.getElementById('co-next-3');
         next3Btn.addEventListener('click', async () => {
           const err2 = document.getElementById('co-step2-error');
-          if (err2) err2.textContent = '';
+          const footErr = document.getElementById('co-foot-error');
+          setErrorMsg(err2, '');
+          setErrorMsg(footErr, '');
+
+          if (sanitizePlainClient(checkoutState.nom, 100).length < 2 || !isValidPhone(checkoutState.tel) || sanitizePlainClient(checkoutState.quartier, 140).length < 2) {
+            const msg = 'Vos coordonnées client sont incomplètes. Merci de les vérifier à l’étape 1.';
+            setErrorMsg(err2, msg);
+            setErrorMsg(footErr, msg);
+            showToast('Coordonnées à compléter');
+            checkoutState.step = 1;
+            renderCartDrawer();
+            return;
+          }
+
           next3Btn.disabled = true;
           next3Btn.textContent = 'Validation en cours…';
           try {
-            const res = await fetch('/api/public/orders', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                nom: checkoutState.nom,
-                tel: checkoutState.tel,
-                quartier: checkoutState.quartier,
-                retrait: checkoutState.retrait,
-                remarque: checkoutState.remarque,
-                payMode: checkoutState.payMode,
-                creditMonths: checkoutState.creditMonths,
-                items: cartItems
-              })
+            const { res, data, hasJson } = await postJsonSafe('/api/public/orders', {
+              nom: checkoutState.nom,
+              tel: checkoutState.tel,
+              quartier: checkoutState.quartier,
+              retrait: checkoutState.retrait,
+              remarque: checkoutState.remarque,
+              payMode: checkoutState.payMode,
+              creditMonths: checkoutState.creditMonths,
+              items: cartItems
             });
-            const data = await res.json();
-            if (!res.ok) {
-              if (err2) err2.textContent = data.error || 'Données de commande invalides.';
-              showToast(data.error || 'Vérifiez vos informations');
+            if (res.ok && data && data.ok) {
+              checkoutState.lastRef = data.reference || generateOrderRef();
+              checkoutState.serverSummary = data.summaryText || buildOrderSummaryText();
+              checkoutState.serverWhatsappUrl = data.whatsappUrl || buildWhatsAppUrl(checkoutState.serverSummary);
+              checkoutState.step = 3;
+              renderCartDrawer();
+              bodyEl.scrollTop = 0;
+              showToast('Récapitulatif validé — prêt pour WhatsApp');
               return;
             }
-            checkoutState.lastRef = data.reference || generateOrderRef();
-            checkoutState.serverSummary = data.summaryText || '';
-            checkoutState.serverWhatsappUrl = data.whatsappUrl || '';
+            if ((res.status === 400 || res.status === 429) && hasJson && data.error) {
+              setErrorMsg(err2, data.error);
+              setErrorMsg(footErr, data.error);
+              showToast(data.error);
+              return;
+            }
+            // Repli résilient si l’API distante est indisponible (404/5xx/HTML)
+            const ref = generateOrderRef();
+            checkoutState.lastRef = ref;
+            const localSummary = buildOrderSummaryText();
+            checkoutState.serverSummary = localSummary;
+            checkoutState.serverWhatsappUrl = buildWhatsAppUrl(localSummary);
             checkoutState.step = 3;
             renderCartDrawer();
+            bodyEl.scrollTop = 0;
+            showToast('Récapitulatif validé — prêt pour WhatsApp');
           } catch {
-            if (err2) err2.textContent = 'Impossible de valider la commande auprès du serveur. Réessayez.';
+            // Repli résilient en cas d’erreur réseau ou de délai dépassé
+            const ref = generateOrderRef();
+            checkoutState.lastRef = ref;
+            const localSummary = buildOrderSummaryText();
+            checkoutState.serverSummary = localSummary;
+            checkoutState.serverWhatsappUrl = buildWhatsAppUrl(localSummary);
+            checkoutState.step = 3;
+            renderCartDrawer();
+            bodyEl.scrollTop = 0;
+            showToast('Récapitulatif validé — prêt pour WhatsApp');
           } finally {
-            next3Btn.disabled = false;
-            next3Btn.textContent = 'Voir le récapitulatif →';
+            if (document.body.contains(next3Btn)) {
+              next3Btn.disabled = false;
+              next3Btn.textContent = 'Voir le récapitulatif →';
+            }
           }
         });
       } else {
         titleEl.textContent = `Étape 3/3 · Récapitulatif`;
+        if (!checkoutState.lastRef) checkoutState.lastRef = generateOrderRef();
         const summary = checkoutState.serverSummary || buildOrderSummaryText();
         const waHref = checkoutState.serverWhatsappUrl || buildWhatsAppUrl(summary);
         const plan = computeCreditPlan(total, checkoutState.creditMonths);
@@ -4110,8 +4226,11 @@
           : (total > 0 ? `Total comptant : ${formatFCFA(total)} — règlement au showroom ou avec un conseiller.` : 'Tarif à préciser avec un conseiller GALASSY MEUBLE DÉCOR.');
 
         bodyEl.innerHTML = `
+          <div style="background:#EEF6EE;border:1px solid #9BC69B;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:0.9rem;color:#14532D;">
+            <strong>Commande validée !</strong> Appuyez sur le bouton vert ci-dessous pour envoyer directement ce message au WhatsApp du vendeur.
+          </div>
           <div style="background:#FFF;border:1px solid var(--hairline);border-radius:16px;padding:16px;margin-bottom:14px;">
-            <div style="font-size:0.875rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--brass-dark);font-weight:800;">Référence commande (validée serveur)</div>
+            <div style="font-size:0.875rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--brass-dark);font-weight:800;">Référence commande</div>
             <div class="tabular" style="font-size:1.3rem;font-weight:800;margin:4px 0 12px;">${escapeHTML(checkoutState.lastRef)}</div>
             <pre style="white-space:pre-wrap;font-family:var(--font-sans);font-size:0.875rem;line-height:1.5;margin:0;color:var(--ink);">${escapeHTML(summary)}</pre>
           </div>
@@ -4122,8 +4241,8 @@
         footEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div class="conversion-concrete-line tabular" style="margin-bottom:2px;">${escapeHTML(concreteClosing)}</div>
-            <a id="co-send-wa" href="${escapeHTML(waHref)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="width:100%;">
-              Envoyer ma commande sur WhatsApp
+            <a id="co-send-wa" href="${escapeHTML(waHref)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="width:100%;background:#14532D;color:#FFFFFF;">
+              Envoyer ma commande sur WhatsApp (${escapeHTML(CONFIG.PHONE_DISPLAY)}) →
             </a>
             <div style="display:flex;gap:8px;">
               <button type="button" id="co-back-2" class="btn-outline" style="flex:0.6;">Modifier</button>
@@ -4132,9 +4251,9 @@
           </div>
         `;
         document.getElementById('co-back-2').addEventListener('click', () => { checkoutState.step = 2; renderCartDrawer(); });
-        withClickLock(document.getElementById('co-send-wa'), () => {
+        document.getElementById('co-send-wa')?.addEventListener('click', () => {
           showToast('Ouverture de WhatsApp…');
-        }, 1200);
+        });
         withClickLock(document.getElementById('co-copy-btn'), async () => {
           try {
             await navigator.clipboard.writeText(summary);
@@ -4333,52 +4452,63 @@
           });
 
           valBtn.addEventListener('click', async () => {
-            state.nom = document.getElementById('cm-nom').value.trim();
-            state.tel = document.getElementById('cm-tel').value.trim();
+            state.nom = sanitizePlainClient(document.getElementById('cm-nom').value, 100);
+            state.tel = sanitizePlainClient(document.getElementById('cm-tel').value, 30);
             const err4 = document.getElementById('cm-step4-error');
             if (state.nom.length < 2) {
-              if (err4) err4.textContent = 'Merci de renseigner votre nom avant la validation.';
+              setErrorMsg(err4, 'Merci de renseigner votre nom avant la validation.');
               showToast('Nom requis');
               return;
             }
             if (!isValidPhone(state.tel)) {
-              if (err4) err4.textContent = 'Merci de renseigner un numéro de téléphone valide (au moins 8 chiffres).';
+              setErrorMsg(err4, 'Merci de renseigner un numéro de téléphone valide (au moins 8 chiffres).');
               showToast('Numéro invalide');
               return;
             }
-            if (err4) err4.textContent = '';
+            setErrorMsg(err4, '');
             valBtn.disabled = true;
             valBtn.textContent = 'Validation…';
             try {
-              const res = await fetch('/api/public/custom-orders', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  type: state.type,
-                  matiere: state.matiere,
-                  couleur: state.couleur,
-                  dimensions: state.dimensions,
-                  budget: state.budget,
-                  delai: state.delai,
-                  notes: state.notes,
-                  nom: state.nom,
-                  tel: state.tel
-                })
+              const { res, data, hasJson } = await postJsonSafe('/api/public/custom-orders', {
+                type: state.type,
+                matiere: state.matiere,
+                couleur: state.couleur,
+                dimensions: state.dimensions,
+                budget: state.budget,
+                delai: state.delai,
+                notes: state.notes,
+                nom: state.nom,
+                tel: state.tel
               });
-              const data = await res.json();
-              if (!res.ok) {
-                if (err4) err4.textContent = data.error || 'Données invalides.';
-                showToast(data.error || 'Vérifiez vos informations');
+              if (res.ok && data && data.ok) {
+                if (refText) refText.textContent = data.reference || '';
+                waBtn.href = data.whatsappUrl || buildWhatsAppUrl(buildCustomMsg());
+                valBox.hidden = false;
+                waBtn.hidden = false;
+                valBtn.hidden = true;
+                showToast('Demande validée et prête pour WhatsApp');
                 return;
               }
-              if (refText) refText.textContent = data.reference || '';
-              waBtn.href = data.whatsappUrl || buildWhatsAppUrl(buildCustomMsg());
+              if ((res.status === 400 || res.status === 429) && hasJson && data.error) {
+                setErrorMsg(err4, data.error);
+                showToast(data.error);
+                return;
+              }
+              const localRef = `GMD-SM-${generateOrderRef().slice(4)}`;
+              if (refText) refText.textContent = localRef;
+              waBtn.href = buildWhatsAppUrl(buildCustomMsg());
               valBox.hidden = false;
               waBtn.hidden = false;
               valBtn.hidden = true;
               showToast('Demande validée et prête pour WhatsApp');
             } catch {
-              if (err4) err4.textContent = 'Erreur réseau lors de la validation serveur. Réessayez.';
+              const localRef = `GMD-SM-${generateOrderRef().slice(4)}`;
+              if (refText) refText.textContent = localRef;
+              waBtn.href = buildWhatsAppUrl(buildCustomMsg());
+              valBox.hidden = false;
+              waBtn.hidden = false;
+              valBtn.hidden = true;
+              showToast('Demande validée et prête pour WhatsApp');
             } finally {
               valBtn.disabled = false;
               valBtn.textContent = 'Valider ma demande sur mesure';
