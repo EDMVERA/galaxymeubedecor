@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { CATALOG_SUMMARY } from './catalogData.ts';
 
 dotenv.config();
 
@@ -54,15 +55,6 @@ interface AdminAuthRecord {
   hash: string;
   createdAt: string;
   updatedAt?: string;
-}
-
-interface CatalogSummaryItem {
-  id: string;
-  nom: string;
-  categorie: string;
-  prix: number;
-  description: string;
-  image: string;
 }
 
 interface TokenPayload {
@@ -448,45 +440,8 @@ async function writeSettings(settings: SiteSettings): Promise<void> {
   atomicWriteJson(SETTINGS_FILE, settings, 0o644);
 }
 
-let cachedCatalogSummary: CatalogSummaryItem[] | null = null;
-function getCatalogSummary(): CatalogSummaryItem[] {
-  if (cachedCatalogSummary) return cachedCatalogSummary;
-  try {
-    const candidates = [
-      path.resolve(ROOT_DIR, 'index.html'),
-      path.resolve(ROOT_DIR, 'dist', 'index.html'),
-    ];
-    const htmlPath = candidates.find((p) => fs.existsSync(p));
-    if (!htmlPath) return [];
-    const html = fs.readFileSync(htmlPath, 'utf8');
-    const items: CatalogSummaryItem[] = [];
-    const prodBlockMatch = html.match(/const PRODUCTS = \[([\s\S]*?)\n\s*\];/);
-    if (prodBlockMatch) {
-      const lines = prodBlockMatch[1].split('\n');
-      for (const line of lines) {
-        const idM = line.match(/id:\s*'([^']+)'/);
-        const nomM = line.match(/nom:\s*'([^']+)'/);
-        const catM = line.match(/categorie:\s*(?:'([^']+)'|"([^"]+)")/);
-        const prixM = line.match(/prix:\s*(\d+)/);
-        const imgM = line.match(/images:\s*\[\s*'([^']+)'/);
-        const descM = line.match(/description:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/);
-        if (idM && nomM && catM && prixM) {
-          items.push({
-            id: idM[1],
-            nom: nomM[1],
-            categorie: catM[1] || catM[2] || '',
-            prix: Number(prixM[1]),
-            image: imgM ? imgM[1] : '',
-            description: (descM ? descM[1] || descM[2] || '' : '').replace(/\\'/g, "'"),
-          });
-        }
-      }
-    }
-    cachedCatalogSummary = items;
-    return items;
-  } catch {
-    return [];
-  }
+function getCatalogSummary() {
+  return CATALOG_SUMMARY;
 }
 
 function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
