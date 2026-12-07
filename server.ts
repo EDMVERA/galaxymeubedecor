@@ -45,7 +45,7 @@ async function startServer(): Promise<void> {
     });
   } else {
     const distDir = path.resolve(ROOT_DIR, 'dist');
-    app.use(express.static(distDir, { index: false }));
+    app.use(express.static(distDir, { index: false, maxAge: '30d' }));
 
     app.get(['/admin', '/admin/'], (_req, res) => {
       res.sendFile(path.resolve(distDir, 'admin.html'));

@@ -15,6 +15,9 @@
   <meta name="twitter:description" content="Showroom Calavi-Kpota, Abomey-Calavi. Canapés, lits, tables, cuisines et meubles sur mesure." />
   <meta name="theme-color" content="#F5F1EA" />
   <link rel="icon" type="image/webp" href="images/logo_7aa46d4f.webp" />
+  <link rel="preload" as="image" href="images/logo_7aa46d4f.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="images/jcXvLQTuzMLE5pzazGh8Hcom2kHTftWrjASmW5f7_eff2c9e5.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="images/Y3ejp51DJkyKSz80FC3u4qkoN1mQyL8pVbm96DPx_5d044d9e.webp" fetchpriority="high" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -96,11 +99,11 @@
     /* Focus rings */
     :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 
-    /* Soft image fade-in */
+    /* Snappy image fade-in */
     img.lazy-fade {
       opacity: 0;
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-      background: #E7DFD2;
+      transition: opacity 0.15s ease-out;
+      background: #EFE9DE;
     }
     img.lazy-fade.is-loaded { opacity: 1; }
 
@@ -2144,13 +2147,13 @@
       }
     }
 
-    function createLazyImg(src, alt, className = '') {
+    function createLazyImg(src, alt, className = '', eager = false) {
       const img = document.createElement('img');
       img.src = src;
       img.alt = alt;
       img.width = 600;
       img.height = 600;
-      img.loading = 'lazy';
+      img.loading = eager ? 'eager' : 'lazy';
       img.decoding = 'async';
       img.className = `lazy-fade ${className}`.trim();
       img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
@@ -2394,24 +2397,42 @@
         img.src = product.images[0];
         img.alt = '';
         img.decoding = 'async';
-        img.loading = active ? 'eager' : 'lazy';
+        img.loading = 'eager';
+        if (active) img.fetchPriority = 'high';
         img.addEventListener('error', () => fallbackImgHandler(img, product.images[0]));
         wrap.appendChild(img);
-        return wrap;
+        return { wrap, img };
+      };
+
+      const warmBgSlide = (idx) => {
+        const target = bgPool[idx % bgPool.length];
+        if (!target) return;
+        const pre = new Image();
+        pre.decoding = 'async';
+        pre.src = target.images[0];
       };
 
       let bgIdx = 0;
-      let activeBg = makeBgSlide(bgPool[0], true);
+      const firstBg = makeBgSlide(bgPool[0], true);
+      let activeBg = firstBg.wrap;
       bgHost.appendChild(activeBg);
+      if (bgPool.length > 1) setTimeout(() => warmBgSlide(1), 650);
 
       if (prefersReducedMotion || bgPool.length < 2) return;
 
       let bgTimer = null;
       let heroVisible = true;
 
-      const advanceBg = () => {
+      const advanceBg = async () => {
         bgIdx = (bgIdx + 1) % bgPool.length;
-        const incoming = makeBgSlide(bgPool[bgIdx], false);
+        const { wrap: incoming, img: incomingImg } = makeBgSlide(bgPool[bgIdx], false);
+        try {
+          if (typeof incomingImg.decode === 'function') {
+            await incomingImg.decode();
+          }
+        } catch {
+          // ignore decode error
+        }
         bgHost.appendChild(incoming);
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -2420,6 +2441,7 @@
         });
         const oldSlide = activeBg;
         activeBg = incoming;
+        warmBgSlide(bgIdx + 1);
         setTimeout(() => {
           if (oldSlide && oldSlide.parentNode) oldSlide.remove();
         }, 1750);
@@ -2455,7 +2477,7 @@
       let autoTimer = null;
       let wheelCooldown = 0;
 
-      const makeSlideLayer = (product) => {
+      const makeSlideLayer = (product, priority = false) => {
         const layer = document.createElement('div');
         layer.className = 'hero-slide-img-layer';
         const img = document.createElement('img');
@@ -2463,14 +2485,23 @@
         img.alt = `${product.nom} — ${product.categorie}`;
         img.width = 700;
         img.height = 820;
+        img.loading = 'eager';
         img.decoding = 'async';
+        if (priority) img.fetchPriority = 'high';
         img.addEventListener('error', () => fallbackImgHandler(img, product.images[0]));
         layer.appendChild(img);
         return layer;
       };
 
-      let activeLayer = makeSlideLayer(slides[0].product);
+      let activeLayer = makeSlideLayer(slides[0].product, true);
       archInner.appendChild(activeLayer);
+      if (slides.length > 1) {
+        setTimeout(() => {
+          const pre = new Image();
+          pre.decoding = 'async';
+          pre.src = slides[1].product.images[0];
+        }, 500);
+      }
 
       const renderDots = () => {
         dotsEl.innerHTML = '';
@@ -2743,7 +2774,7 @@
         if (!prefersReducedMotion) {
           tile.style.transitionDelay = `${idx * 135}ms`;
         }
-        tile.appendChild(createLazyImg(p.images[0], `${p.nom} — ${p.categorie}`));
+        tile.appendChild(createLazyImg(p.images[0], `${p.nom} — ${p.categorie}`, '', true));
 
         const overlay = document.createElement('div');
         overlay.className = 'showcase-tile-overlay';
@@ -2817,9 +2848,7 @@
       }
     }
 
-    async function initRibbon3DOrFallback() {
-      buildShowcaseGrid6();
-
+    async function startRibbon3DEngine() {
       let webglOk = false;
       try {
         const testC = document.createElement('canvas');
@@ -2869,7 +2898,7 @@
           ...PRODUCTS.filter((p) => !p.hideFromShowcase && !FLYER_OVERLAY_IDS.has(p.id) && !CONFIG.SHOWCASE_IDS.includes(p.id)).slice(0, 8)
         ];
 
-        const makeCardTexture = (product) => new Promise((resolve) => {
+        const makeCardTexture = (product) => {
           const c = document.createElement('canvas');
           c.width = 512;
           c.height = 640;
@@ -2905,32 +2934,30 @@
             const srcH = img.naturalHeight * 0.9;
             ctx.drawImage(img, 0, 0, srcW, srcH, 22, 22, 468, 496);
             drawMeta();
-            resolve(tex);
           };
           img.onerror = () => {
             const alt = new Image();
             alt.onload = () => {
               ctx.drawImage(alt, 0, 0, alt.naturalWidth, alt.naturalHeight * 0.9, 22, 22, 468, 496);
               drawMeta();
-              resolve(tex);
             };
-            alt.onerror = () => resolve(tex);
             alt.src = product.images[0].replace(/^images\//, 'assets/aistudio/');
           };
           img.src = product.images[0];
-        });
+          return tex;
+        };
 
         const group = new THREE.Group();
         scene.add(group);
         const cardGeo = new THREE.PlaneGeometry(2.15, 2.7);
         const meshes = [];
 
-        const textures = await Promise.all(ribbonItems.map(makeCardTexture));
-        textures.forEach((tex, i) => {
+        ribbonItems.forEach((item, i) => {
+          const tex = makeCardTexture(item);
           const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.FrontSide });
           const mesh = new THREE.Mesh(cardGeo, mat);
           mesh.userData.idx = i;
-          mesh.userData.productId = ribbonItems[i].id;
+          mesh.userData.productId = item.id;
           group.add(mesh);
           meshes.push(mesh);
         });
@@ -3029,6 +3056,29 @@
         });
       } catch (err) {
         activateAtriumFallback();
+      }
+    }
+
+    function initRibbon3DOrFallback() {
+      buildShowcaseGrid6();
+      const section = document.getElementById('ribbon-section');
+      if (!section) return;
+      let started = false;
+      const launch = () => {
+        if (started) return;
+        started = true;
+        startRibbon3DEngine();
+      };
+      if ('IntersectionObserver' in window) {
+        const preIo = new IntersectionObserver((entries) => {
+          if (entries[0]?.isIntersecting) {
+            preIo.disconnect();
+            launch();
+          }
+        }, { rootMargin: '650px 0px' });
+        preIo.observe(section);
+      } else {
+        launch();
       }
     }
 
@@ -3222,7 +3272,7 @@
           const card = document.createElement('button');
           card.type = 'button';
           card.className = `universe-card${catalogState.category === cat ? ' is-active' : ''}`;
-          if (cover) card.appendChild(createLazyImg(cover, cat));
+          if (cover) card.appendChild(createLazyImg(cover, cat, '', true));
           const meta = document.createElement('div');
           meta.className = 'universe-card-meta';
           meta.innerHTML = `<span class="universe-card-name">${escapeHTML(cat)}</span><span class="universe-card-count tabular">${totalInCat} modèle${totalInCat > 1 ? 's' : ''}</span>`;
@@ -3342,9 +3392,12 @@
         }
       };
 
-      searchEl.addEventListener('input', () => { catalogState.search = searchEl.value; renderStage(); });
-      budgetEl.addEventListener('change', () => { catalogState.budget = budgetEl.value; renderStage(); });
-      sortEl.addEventListener('change', () => { catalogState.sort = sortEl.value; renderStage(); });
+      if (!searchEl.dataset.bound) {
+        searchEl.dataset.bound = '1';
+        searchEl.addEventListener('input', () => { catalogState.search = searchEl.value; renderStage(); });
+        budgetEl.addEventListener('change', () => { catalogState.budget = budgetEl.value; renderStage(); });
+        sortEl.addEventListener('change', () => { catalogState.sort = sortEl.value; renderStage(); });
+      }
 
       renderTabs();
       renderUniverseStrip();
@@ -4130,6 +4183,8 @@
 
       // FAQ Accordion
       document.querySelectorAll('#faq-list .faq-btn').forEach((btn) => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = '1';
         btn.addEventListener('click', () => {
           const item = btn.closest('.faq-item');
           if (!item) return;
@@ -4139,9 +4194,10 @@
         });
       });
 
-      // Closing mosaic
+      // Closing mosaic (construit une seule fois)
       const mosaicHost = document.getElementById('closing-mosaic');
-      if (mosaicHost) {
+      if (mosaicHost && !mosaicHost.dataset.built) {
+        mosaicHost.dataset.built = '1';
         const sample = PRODUCTS.filter((p) => !p.hideFromShowcase).slice(0, 16);
         for (let c = 0; c < 4; c++) {
           const col = document.createElement('div');
@@ -4200,9 +4256,9 @@
         const tid = setTimeout(() => ctrl.abort(), 1400);
         const res = await fetch('/api/site-config', { signal: ctrl.signal });
         clearTimeout(tid);
-        if (!res.ok) return;
+        if (!res.ok) return false;
         const data = await res.json();
-        if (!data || typeof data !== 'object') return;
+        if (!data || typeof data !== 'object') return false;
 
         if (typeof data.contactEmail === 'string' && data.contactEmail.includes('@')) {
           CONFIG.EMAIL = data.contactEmail;
@@ -4257,15 +4313,15 @@
             if (typeof ov.description === 'string' && ov.description.trim()) p.description = ov.description.trim();
           });
         }
+        return true;
       } catch {
-        // Fallback silencieux vers les réglages embarqués si hors-ligne
+        return false;
       }
     }
 
-    (async function bootApp() {
+    (function bootApp() {
       saveCart();
       initIntroAndHeroSnow();
-      await loadLiveSiteConfig();
       initPromoBar();
       initHeroSlider();
       initBannerSimulator();
@@ -4274,6 +4330,14 @@
       initCustomConfigurator();
       initDynamicSections();
       initNavigationAndModals();
+
+      // Synchronise les réglages /admin en parallèle sans bloquer le chargement des images
+      loadLiveSiteConfig().then((updated) => {
+        if (!updated) return;
+        initPromoBar();
+        initCatalogue();
+        initDynamicSections();
+      });
     })();
   </script>
 </body>
