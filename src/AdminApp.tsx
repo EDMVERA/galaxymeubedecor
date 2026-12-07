@@ -105,7 +105,9 @@ export default function AdminApp() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch('/api/admin/auth-status');
+        const res = await fetch('/api/admin/auth-status', {
+          credentials: 'same-origin',
+        });
         const data = await res.json();
         if (!active) return;
         setSetupRequired(Boolean(data.setupRequired));
@@ -114,6 +116,10 @@ export default function AdminApp() {
         if (data.adminEmail) {
           setAdminEmail(data.adminEmail);
           setNewAdminEmail(data.adminEmail);
+        }
+        if (data.authenticated) {
+          setToken('cookie-session');
+          await loadProtectedSettings('');
         }
       } catch {
         if (active) setAuthError('Impossible de joindre le serveur d’administration.');
@@ -127,8 +133,15 @@ export default function AdminApp() {
   }, []);
 
   const loadProtectedSettings = async (bearerToken: string) => {
+    const headers: Record<string, string> = {
+      'X-Requested-With': 'XMLHttpRequest',
+    };
+    if (bearerToken && bearerToken !== 'cookie-session') {
+      headers.Authorization = `Bearer ${bearerToken}`;
+    }
     const res = await fetch('/api/admin/settings', {
-      headers: { Authorization: `Bearer ${bearerToken}` },
+      credentials: 'same-origin',
+      headers,
     });
     if (res.status === 401) {
       setToken('');
@@ -158,7 +171,11 @@ export default function AdminApp() {
     try {
       const res = await fetch('/api/admin/setup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({
           adminEmail: setupEmail.trim(),
           password: passwordInput,
@@ -169,7 +186,7 @@ export default function AdminApp() {
         setAuthError(data.error || 'Échec de la configuration.');
         return;
       }
-      setToken(data.token);
+      setToken(data.token || 'cookie-session');
       setAdminEmail(data.adminEmail);
       setNewAdminEmail(data.adminEmail);
       setSetupRequired(false);
@@ -191,7 +208,11 @@ export default function AdminApp() {
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({ password: passwordInput }),
       });
       const data = await res.json();
@@ -199,7 +220,7 @@ export default function AdminApp() {
         setAuthError(data.error || 'Connexion refusée.');
         return;
       }
-      setToken(data.token);
+      setToken(data.token || 'cookie-session');
       setAdminEmail(data.adminEmail || '');
       setNewAdminEmail(data.adminEmail || '');
       setUsesEnvPasscode(Boolean(data.usesEnvPasscode));
@@ -216,12 +237,15 @@ export default function AdminApp() {
     if (!settings || !token) return;
     setSaving(true);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      if (token !== 'cookie-session') headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify(settings),
       });
       const data = await res.json();
@@ -247,9 +271,14 @@ export default function AdminApp() {
     if (!token) return;
     setSaving(true);
     try {
+      const headers: Record<string, string> = {
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      if (token !== 'cookie-session') headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/admin/reset-defaults', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -271,12 +300,15 @@ export default function AdminApp() {
     if (!token) return;
     setChangingPass(true);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      if (token !== 'cookie-session') headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/admin/change-password', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify({
           currentPassword: currPass,
           newPassword: newPass,
@@ -288,7 +320,7 @@ export default function AdminApp() {
         showToast('err', data.error || 'Impossible de modifier les accès.');
         return;
       }
-      setToken(data.token);
+      setToken(data.token || 'cookie-session');
       setAdminEmail(data.adminEmail);
       setCurrPass('');
       setNewPass('');
@@ -561,7 +593,16 @@ export default function AdminApp() {
             </button>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
+                try {
+                  await fetch('/api/admin/logout', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                  });
+                } catch {
+                  // ignore
+                }
                 setToken('');
                 setSettings(null);
               }}

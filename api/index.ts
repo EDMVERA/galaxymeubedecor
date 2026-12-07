@@ -254,15 +254,78 @@ function verifyAdminToken(token: string): TokenPayload | null {
   }
 }
 
+const SESSION_COOKIE_NAME = 'gmd_admin_session';
+
+function parseCookies(req: Request): Record<string, string> {
+  const header = req.headers.cookie;
+  if (!header || typeof header !== 'string') return {};
+  const out: Record<string, string> = {};
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    const val = part.slice(eq + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
 function extractBearerToken(req: Request): string {
   const auth = req.headers.authorization || '';
   if (!auth.startsWith('Bearer ')) return '';
   return auth.slice(7).trim();
 }
 
+function extractAdminToken(req: Request): { token: string; viaCookie: boolean } {
+  const bearer = extractBearerToken(req);
+  if (bearer) return { token: bearer, viaCookie: false };
+  const cookies = parseCookies(req);
+  const cookieToken = cookies[SESSION_COOKIE_NAME] || '';
+  return { token: cookieToken, viaCookie: Boolean(cookieToken) };
+}
+
+function setAdminSessionCookie(res: Response, token: string): void {
+  const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAgeSec}`
+  );
+}
+
+function clearAdminSessionCookie(res: Response): void {
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`
+  );
+}
+
+function verifySameOriginForCookieMutation(req: Request): boolean {
+  const xrw = String(req.headers['x-requested-with'] || '');
+  const origin = String(req.headers.origin || '');
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host;
+      if (host && originHost === host) return true;
+      return false;
+    } catch {
+      return false;
+    }
+  }
+  return xrw === 'XMLHttpRequest';
+}
+
 const authAttempts = new Map<string, { count: number; resetAt: number }>();
-const AUTH_WINDOW_MS = 15 * 60 * 1000;
-const AUTH_MAX_ATTEMPTS = 8;
+const publicAttempts = new Map<string, { count: number; resetAt: number }>();
+const AUTH_WINDOW_MS = 10 * 60 * 1000;
+const AUTH_MAX_ATTEMPTS = 5;
+const PUBLIC_WINDOW_MS = 5 * 60 * 1000;
+const PUBLIC_MAX_REQUESTS = 40;
 
 function getClientIp(req: Request): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -272,9 +335,77 @@ function getClientIp(req: Request): string {
   return req.socket?.remoteAddress || 'unknown';
 }
 
-function checkRateLimit(req: Request): { allowed: boolean; retryAfterSec: number } {
+function pruneMap(map: Map<string, { count: number; resetAt: number }>, now: number): void {
+  if (map.size < 400) return;
+  for (const [k, v] of map.entries()) {
+    if (now > v.resetAt) map.delete(k);
+  }
+}
+
+async function kvIncrWindow(key: string, windowSec: number): Promise<number | null> {
+  const cfg = getUpstashConfig();
+  if (!cfg) return null;
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', key],
+        ['EXPIRE', key, String(windowSec), 'NX'],
+      ]),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{ result?: number }>;
+    const count = Number(data?.[0]?.result);
+    return Number.isFinite(count) ? count : null;
+  } catch {
+    return null;
+  }
+}
+
+async function kvGetInt(key: string): Promise<number | null> {
+  const cfg = getUpstashConfig();
+  if (!cfg) return null;
+  try {
+    const res = await fetch(`${cfg.url}/get/${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${cfg.token}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { result?: string | number | null };
+    if (data.result === null || data.result === undefined) return 0;
+    const n = Number(data.result);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+async function kvDel(key: string): Promise<void> {
+  const cfg = getUpstashConfig();
+  if (!cfg) return;
+  try {
+    await fetch(`${cfg.url}/del/${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.token}` },
+    });
+  } catch {
+    // ignore
+  }
+}
+
+async function checkRateLimit(req: Request): Promise<{ allowed: boolean; retryAfterSec: number }> {
   const ip = getClientIp(req);
   const now = Date.now();
+  pruneMap(authAttempts, now);
+
+  const remoteCount = await kvGetInt(`gmd:rl:auth:${ip}`);
+  if (remoteCount !== null && remoteCount >= AUTH_MAX_ATTEMPTS) {
+    return { allowed: false, retryAfterSec: Math.ceil(AUTH_WINDOW_MS / 1000) };
+  }
+
   const entry = authAttempts.get(ip);
   if (!entry || now > entry.resetAt) return { allowed: true, retryAfterSec: 0 };
   if (entry.count >= AUTH_MAX_ATTEMPTS) {
@@ -283,7 +414,7 @@ function checkRateLimit(req: Request): { allowed: boolean; retryAfterSec: number
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function recordFailedAuth(req: Request): void {
+async function recordFailedAuth(req: Request): Promise<void> {
   const ip = getClientIp(req);
   const now = Date.now();
   const entry = authAttempts.get(ip);
@@ -292,10 +423,29 @@ function recordFailedAuth(req: Request): void {
   } else {
     entry.count += 1;
   }
+  await kvIncrWindow(`gmd:rl:auth:${ip}`, Math.ceil(AUTH_WINDOW_MS / 1000));
 }
 
-function clearRateLimit(req: Request): void {
-  authAttempts.delete(getClientIp(req));
+async function clearRateLimit(req: Request): Promise<void> {
+  const ip = getClientIp(req);
+  authAttempts.delete(ip);
+  await kvDel(`gmd:rl:auth:${ip}`);
+}
+
+function checkPublicRateLimit(req: Request): { allowed: boolean; retryAfterSec: number } {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  pruneMap(publicAttempts, now);
+  const entry = publicAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    publicAttempts.set(ip, { count: 1, resetAt: now + PUBLIC_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  entry.count += 1;
+  if (entry.count > PUBLIC_MAX_REQUESTS) {
+    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  return { allowed: true, retryAfterSec: 0 };
 }
 
 function isValidEmail(email: string): boolean {
@@ -440,16 +590,74 @@ async function writeSettings(settings: SiteSettings): Promise<void> {
   atomicWriteJson(SETTINGS_FILE, settings, 0o644);
 }
 
+function stripUnsafeChars(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizePlainInput(val: unknown, maxLen: number): string {
+  if (typeof val !== 'string') return '';
+  return stripUnsafeChars(val).slice(0, maxLen);
+}
+
+function formatFcfaServer(amount: number): string {
+  const rounded = Math.round(amount);
+  return `${String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0FCFA`;
+}
+
+function computeCreditPlanServer(total: number, months: number, minM = 1, maxM = 6) {
+  const m = Math.max(minM, Math.min(maxM, Math.round(months || maxM)));
+  const cleanTotal = Math.max(0, Math.round(total));
+  const avance = Math.round(cleanTotal / 3);
+  const reste = Math.max(0, cleanTotal - avance);
+  const baseMens = Math.floor(reste / m);
+  const remainder = reste - baseMens * m;
+  const echeances = Array.from({ length: m }, (_, i) => ({
+    mois: i + 1,
+    montant: i === m - 1 ? baseMens + remainder : baseMens,
+  }));
+  return { total: cleanTotal, avance, reste, months: m, baseMens, echeances };
+}
+
+const CUSTOM_TYPES_ALLOWLIST = new Set([
+  'Canapé',
+  'Lit adulte / enfant',
+  'Meuble cuisine',
+  'Décor TV / Ensemble TV',
+  'Armoire / Dressing',
+  'Table à manger / basse',
+  'Bureau / Coiffeuse',
+  'Autre meuble',
+]);
+
+const CUSTOM_MATIERES_ALLOWLIST = new Set([
+  'Bois massif',
+  'Mélaminé / Laqué',
+  'Tissu velours / bouclette',
+  'Cuir / Simili',
+  'Effet marbre',
+  'À définir avec un conseiller',
+]);
+
 function getCatalogSummary() {
   return CATALOG_SUMMARY;
 }
 
 function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
-  const token = extractBearerToken(req);
+  const { token, viaCookie } = extractAdminToken(req);
   const payload = verifyAdminToken(token);
   if (!payload) {
     res.status(401).json({ error: 'Authentification administrateur requise ou session expirée.' });
     return;
+  }
+  if (viaCookie && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
+    if (!verifySameOriginForCookieMutation(req)) {
+      res.status(403).json({ error: 'Requête refusée (vérification d’origine invalide).' });
+      return;
+    }
   }
   (req as Request & { adminUser?: TokenPayload }).adminUser = payload;
   next();
@@ -461,7 +669,9 @@ export function attachApiRoutes(app: express.Express): void {
 
   app.use('/api', (_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     next();
   });
   app.use('/api/admin', (_req, res, next) => {
@@ -486,14 +696,15 @@ export function attachApiRoutes(app: express.Express): void {
       const authRec = await readAuthRecord();
       const usesEnvPasscode = envPass.length > 0;
       const setupRequired = !usesEnvPasscode && !authRec;
-      const verified = verifyAdminToken(extractBearerToken(req));
+      const { token } = extractAdminToken(req);
+      const verified = verifyAdminToken(token);
       const ephemeralStorage = IS_VERCEL && !getUpstashConfig();
 
       res.json({
         setupRequired,
         usesEnvPasscode,
         authenticated: Boolean(verified),
-        adminEmail: verified ? verified.sub : authRec?.adminEmail || '',
+        adminEmail: verified ? verified.sub : '',
         ephemeralStorage,
       });
     } catch (err) {
@@ -503,11 +714,11 @@ export function attachApiRoutes(app: express.Express): void {
 
   app.post('/api/admin/setup', async (req, res, next) => {
     try {
-      const rl = checkRateLimit(req);
+      const rl = await checkRateLimit(req);
       if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         res.status(429).json({
-          error: `Trop de tentatives. Réessayez dans ${Math.ceil(rl.retryAfterSec / 60)} min.`,
+          error: `Trop de tentatives (5 max). Réessayez dans ${Math.ceil(rl.retryAfterSec / 60)} min.`,
         });
         return;
       }
@@ -522,10 +733,12 @@ export function attachApiRoutes(app: express.Express): void {
       const password = typeof body.password === 'string' ? body.password : '';
 
       if (!isValidEmail(adminEmail)) {
+        await recordFailedAuth(req);
         res.status(400).json({ error: 'Veuillez saisir une adresse email valide.' });
         return;
       }
       if (password.length < 8 || password.length > 128) {
+        await recordFailedAuth(req);
         res.status(400).json({
           error: 'Le mot de passe administrateur doit contenir entre 8 et 128 caractères.',
         });
@@ -548,8 +761,9 @@ export function attachApiRoutes(app: express.Express): void {
         return;
       }
 
-      clearRateLimit(req);
+      await clearRateLimit(req);
       const { token, expiresIn } = signAdminToken(adminEmail);
+      setAdminSessionCookie(res, token);
       res.status(201).json({
         token,
         expiresIn,
@@ -563,11 +777,11 @@ export function attachApiRoutes(app: express.Express): void {
 
   app.post('/api/admin/login', async (req, res, next) => {
     try {
-      const rl = checkRateLimit(req);
+      const rl = await checkRateLimit(req);
       if (!rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         res.status(429).json({
-          error: `Trop de tentatives échouées. Réessayez dans ${Math.ceil(rl.retryAfterSec / 60)} min.`,
+          error: `Trop de tentatives échouées (5 max). Accès bloqué pendant ${Math.ceil(rl.retryAfterSec / 60)} min.`,
         });
         return;
       }
@@ -575,7 +789,7 @@ export function attachApiRoutes(app: express.Express): void {
       const body = (req.body || {}) as Record<string, unknown>;
       const password = typeof body.password === 'string' ? body.password : '';
       if (!password || password.length > 128) {
-        recordFailedAuth(req);
+        await recordFailedAuth(req);
         res.status(400).json({ error: 'Mot de passe requis.' });
         return;
       }
@@ -585,13 +799,14 @@ export function attachApiRoutes(app: express.Express): void {
 
       if (envPass.length > 0) {
         if (!verifyConstantTimeString(password, envPass)) {
-          recordFailedAuth(req);
+          await recordFailedAuth(req);
           res.status(401).json({ error: 'Mot de passe administrateur incorrect.' });
           return;
         }
-        clearRateLimit(req);
+        await clearRateLimit(req);
         const subject = authRec?.adminEmail || (await readSettings()).contactEmail;
         const { token, expiresIn } = signAdminToken(subject);
+        setAdminSessionCookie(res, token);
         res.json({ token, expiresIn, adminEmail: subject, usesEnvPasscode: true });
         return;
       }
@@ -602,21 +817,36 @@ export function attachApiRoutes(app: express.Express): void {
       }
 
       if (!verifyPasswordScrypt(password, authRec.salt, authRec.hash)) {
-        recordFailedAuth(req);
+        await recordFailedAuth(req);
         res.status(401).json({ error: 'Mot de passe administrateur incorrect.' });
         return;
       }
 
-      clearRateLimit(req);
+      await clearRateLimit(req);
       const { token, expiresIn } = signAdminToken(authRec.adminEmail);
+      setAdminSessionCookie(res, token);
       res.json({ token, expiresIn, adminEmail: authRec.adminEmail, usesEnvPasscode: false });
     } catch (err) {
       next(err);
     }
   });
 
+  app.post('/api/admin/logout', (_req, res) => {
+    clearAdminSessionCookie(res);
+    res.json({ ok: true });
+  });
+
   app.post('/api/admin/change-password', requireAdminAuth, async (req, res, next) => {
     try {
+      const rl = await checkRateLimit(req);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        res.status(429).json({
+          error: `Trop de tentatives échouées. Réessayez dans ${Math.ceil(rl.retryAfterSec / 60)} min.`,
+        });
+        return;
+      }
+
       if (getEnvPasscode().length > 0) {
         res.status(400).json({
           error:
@@ -640,6 +870,7 @@ export function attachApiRoutes(app: express.Express): void {
           : authRec.adminEmail;
 
       if (!verifyPasswordScrypt(currentPassword, authRec.salt, authRec.hash)) {
+        await recordFailedAuth(req);
         res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
         return;
       }
@@ -666,7 +897,9 @@ export function attachApiRoutes(app: express.Express): void {
         false
       );
 
+      await clearRateLimit(req);
       const { token, expiresIn } = signAdminToken(newAdminEmail);
+      setAdminSessionCookie(res, token);
       res.json({ ok: true, token, expiresIn, adminEmail: newAdminEmail });
     } catch (err) {
       next(err);
@@ -713,6 +946,256 @@ export function attachApiRoutes(app: express.Express): void {
       const fresh = { ...DEFAULT_SETTINGS, updatedAt: new Date().toISOString() };
       await writeSettings(fresh);
       res.json({ ok: true, settings: fresh });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/public/simulate-credit', async (req, res, next) => {
+    try {
+      const rl = checkPublicRateLimit(req);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        res.status(429).json({ error: 'Trop de requêtes. Veuillez patienter quelques instants.' });
+        return;
+      }
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const settings = await readSettings();
+      const rawProductId = sanitizePlainInput(body.productId, 32);
+      const months = Number(body.months);
+      if (!Number.isFinite(months) || months < settings.creditMinMonths || months > settings.creditMaxMonths) {
+        res.status(400).json({
+          error: `Durée invalide (doit être comprise entre ${settings.creditMinMonths} et ${settings.creditMaxMonths} mois).`,
+        });
+        return;
+      }
+
+      let amount = Number(body.amount);
+      if (rawProductId && rawProductId !== 'custom') {
+        const product = CATALOG_SUMMARY.find((item) => item.id === rawProductId);
+        if (!product) {
+          res.status(400).json({ error: 'Référence produit inconnue.' });
+          return;
+        }
+        const ov = settings.productOverrides[product.id];
+        const basePrice = ov?.prix ?? product.prix;
+        if (!basePrice || basePrice <= 0) {
+          res.status(400).json({ error: 'Ce modèle nécessite un devis avec un conseiller.' });
+          return;
+        }
+        const pct = settings.promoActive && settings.promoDiscountPercent > 0 ? settings.promoDiscountPercent : 0;
+        amount = Math.round(basePrice * (1 - pct / 100));
+      }
+
+      if (!Number.isFinite(amount) || amount < 2500 || amount > 50000000) {
+        res.status(400).json({ error: 'Montant invalide (minimum 2 500 FCFA).' });
+        return;
+      }
+
+      const plan = computeCreditPlanServer(amount, months, settings.creditMinMonths, settings.creditMaxMonths);
+      res.json({ ok: true, amount: plan.total, months: plan.months, plan });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/public/orders', async (req, res, next) => {
+    try {
+      const rl = checkPublicRateLimit(req);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        res.status(429).json({ error: 'Trop de requêtes. Veuillez patienter quelques instants.' });
+        return;
+      }
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const settings = await readSettings();
+
+      const nom = sanitizePlainInput(body.nom, 100);
+      const telRaw = sanitizePlainInput(body.tel, 30);
+      const telDigits = telRaw.replace(/[^\d]/g, '');
+      const quartier = sanitizePlainInput(body.quartier, 140);
+      const retraitRaw = sanitizePlainInput(body.retrait, 60);
+      const retrait =
+        retraitRaw === 'Retrait au Showroom Calavi-Kpota'
+          ? 'Retrait au Showroom Calavi-Kpota'
+          : 'Livraison';
+      const remarque = sanitizePlainInput(body.remarque, 500);
+      const payMode = body.payMode === 'credit' ? 'credit' : body.payMode === 'comptant' ? 'comptant' : '';
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+
+      if (nom.length < 2) {
+        res.status(400).json({ error: 'Veuillez saisir votre nom complet (au moins 2 caractères).' });
+        return;
+      }
+      if (telDigits.length < 8 || telDigits.length > 15) {
+        res.status(400).json({ error: 'Veuillez saisir un numéro de téléphone valide (8 à 15 chiffres).' });
+        return;
+      }
+      if (quartier.length < 2) {
+        res.status(400).json({ error: 'Veuillez préciser votre ville ou quartier.' });
+        return;
+      }
+      if (!payMode) {
+        res.status(400).json({ error: 'Mode de paiement invalide.' });
+        return;
+      }
+      if (rawItems.length === 0 || rawItems.length > 30) {
+        res.status(400).json({ error: 'Votre panier ne contient aucun article valide.' });
+        return;
+      }
+
+      const pct = settings.promoActive && settings.promoDiscountPercent > 0 ? settings.promoDiscountPercent : 0;
+      const validatedItems: Array<{ id: string; nom: string; categorie: string; qty: number; unitPrice: number | null }> = [];
+      let total = 0;
+      let hasQuote = false;
+
+      for (const rawItem of rawItems) {
+        if (!rawItem || typeof rawItem !== 'object') {
+          res.status(400).json({ error: 'Article du panier invalide.' });
+          return;
+        }
+        const entry = rawItem as Record<string, unknown>;
+        const id = sanitizePlainInput(entry.id, 32);
+        const qty = Number(entry.qty);
+        const product = CATALOG_SUMMARY.find((p) => p.id === id);
+        if (!product || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+          res.status(400).json({ error: 'Article ou quantité invalide dans le panier.' });
+          return;
+        }
+        const ov = settings.productOverrides[product.id];
+        const rawPrice = ov?.prix ?? product.prix;
+        const unitPrice = rawPrice && rawPrice > 0 ? Math.round(rawPrice * (1 - pct / 100)) : null;
+        if (unitPrice === null) hasQuote = true;
+        else total += unitPrice * qty;
+        validatedItems.push({ id: product.id, nom: product.nom, categorie: product.categorie, qty, unitPrice });
+      }
+
+      const safeMonths = clampInt(
+        body.creditMonths,
+        settings.creditMaxMonths,
+        settings.creditMinMonths,
+        settings.creditMaxMonths
+      );
+      const d = new Date();
+      const reference = `GMD-${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+      const lines = [
+        'Bonjour Galassy Meuble Décor,',
+        `Commande réf. ${reference}`,
+        '',
+        'Articles :',
+        ...validatedItems.map(
+          (it) =>
+            `- ${it.qty}x ${it.nom} (${it.categorie}) : ${it.unitPrice !== null ? formatFcfaServer(it.unitPrice) : 'Prix sur demande'}`
+        ),
+        '',
+        `Total estimé : ${total > 0 ? formatFcfaServer(total) : 'Prix sur demande'}${hasQuote ? ' (+ articles sur demande)' : ''}`,
+      ];
+
+      if (payMode === 'credit' && total > 0) {
+        const plan = computeCreditPlanServer(total, safeMonths, settings.creditMinMonths, settings.creditMaxMonths);
+        lines.push(`Mode de paiement : Crédit 1/3 + ${plan.months} mois`);
+        lines.push(`Acompte 1/3 à la commande : ${formatFcfaServer(plan.avance)}`);
+        lines.push(`Reste (${plan.months} mensualités) : ${plan.echeances.map((e) => `M${e.mois}: ${formatFcfaServer(e.montant)}`).join(' | ')}`);
+        lines.push(`(${settings.creditNote})`);
+      } else {
+        lines.push('Mode de paiement : Comptant (paiement en personne au showroom ou avec conseiller)');
+      }
+
+      lines.push('');
+      lines.push(`Délai de fabrication : 20 jours`);
+      lines.push(`Client : ${nom}`);
+      lines.push(`Téléphone : ${telRaw}`);
+      lines.push(`Ville / Quartier : ${quartier}`);
+      lines.push(`Réception : ${retrait}`);
+      if (remarque) lines.push(`Remarque : ${remarque}`);
+
+      const summaryText = lines.join('\n');
+      const whatsappUrl = `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(summaryText)}`;
+
+      res.json({
+        ok: true,
+        reference,
+        total,
+        hasQuote,
+        summaryText,
+        whatsappUrl,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/public/custom-orders', async (req, res, next) => {
+    try {
+      const rl = checkPublicRateLimit(req);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        res.status(429).json({ error: 'Trop de requêtes. Veuillez patienter quelques instants.' });
+        return;
+      }
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const settings = await readSettings();
+
+      const type = sanitizePlainInput(body.type, 60);
+      const matiere = sanitizePlainInput(body.matiere, 60);
+      const couleur = sanitizePlainInput(body.couleur, 80);
+      const dimensions = sanitizePlainInput(body.dimensions, 80);
+      const budget = sanitizePlainInput(body.budget, 40);
+      const delai = sanitizePlainInput(body.delai, 60) || '20 jours (délai standard)';
+      const notes = sanitizePlainInput(body.notes, 500);
+      const nom = sanitizePlainInput(body.nom, 100);
+      const telRaw = sanitizePlainInput(body.tel, 30);
+      const telDigits = telRaw.replace(/[^\d]/g, '');
+
+      if (!CUSTOM_TYPES_ALLOWLIST.has(type)) {
+        res.status(400).json({ error: 'Type de meuble invalide.' });
+        return;
+      }
+      if (!CUSTOM_MATIERES_ALLOWLIST.has(matiere)) {
+        res.status(400).json({ error: 'Matière sélectionnée invalide.' });
+        return;
+      }
+      const numericBudget = budget.replace(/[^\d.-]/g, '');
+      if (budget.startsWith('-') || (numericBudget && Number(numericBudget) < 0)) {
+        res.status(400).json({ error: 'Le budget indicatif ne peut pas être négatif.' });
+        return;
+      }
+      if (nom.length < 2) {
+        res.status(400).json({ error: 'Merci de renseigner votre nom (au moins 2 caractères).' });
+        return;
+      }
+      if (telDigits.length < 8 || telDigits.length > 15) {
+        res.status(400).json({ error: 'Merci de renseigner un numéro de téléphone valide (8 à 15 chiffres).' });
+        return;
+      }
+
+      const d = new Date();
+      const reference = `GMD-SM-${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+      const summaryText = [
+        `Bonjour Galassy Meuble Décor, voici ma demande de meuble sur mesure (Réf. ${reference}) :`,
+        `- Type : ${type}`,
+        `- Matière : ${matiere}`,
+        `- Couleur : ${couleur || 'À définir'}`,
+        `- Dimensions : ${dimensions || 'À mesurer'}`,
+        `- Budget indicatif : ${budget || 'À estimer'}`,
+        `- Délai souhaité : ${delai} (fabrication standard en 20 jours)`,
+        notes ? `- Précisions : ${notes}` : '',
+        `- Nom : ${nom}`,
+        `- Téléphone : ${telRaw}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const whatsappUrl = `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(summaryText)}`;
+
+      res.json({
+        ok: true,
+        reference,
+        summaryText,
+        whatsappUrl,
+      });
     } catch (err) {
       next(err);
     }

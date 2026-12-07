@@ -11,9 +11,67 @@ const ROOT_DIR = process.cwd();
 
 async function startServer(): Promise<void> {
   const app = express();
-  attachApiRoutes(app);
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
 
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(path.resolve(ROOT_DIR, 'dist'));
+
+  // Enforce HTTPS behind reverse proxies (excluding local dev loopback) and apply standard security headers
+  app.use((req, res, next) => {
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const hostname = rawHost.split(':')[0].toLowerCase();
+    const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+
+    if (forwardedProto === 'http' && !isLoopback && /^[a-zA-Z0-9.:-]+$/.test(rawHost)) {
+      res.redirect(301, `https://${rawHost}${req.originalUrl}`);
+      return;
+    }
+
+    const isHttps = req.secure || forwardedProto === 'https';
+    if (isHttps) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    const isAdminRoute = req.path === '/admin' || req.path === '/admin/' || req.path === '/admin.html' || req.path.startsWith('/api');
+    const frameAncestors = isAdminRoute
+      ? "'none'"
+      : (isProd ? "'self'" : "'self' https://aistudio.google.com https://*.aistudio.google.com https://*.googleusercontent.com");
+
+    if (isAdminRoute) {
+      res.setHeader('X-Frame-Options', 'DENY');
+      if (req.path.startsWith('/admin')) {
+        res.setHeader('Cache-Control', 'no-store');
+      }
+    } else if (isProd) {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    if (!req.path.startsWith('/api')) {
+      const cspParts = [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob:",
+        "connect-src 'self' https://cdn.jsdelivr.net",
+        "frame-src https://www.google.com https://maps.google.com",
+        `frame-ancestors ${frameAncestors}`,
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ];
+      if (isHttps) cspParts.push('upgrade-insecure-requests');
+      res.setHeader('Content-Security-Policy', cspParts.join('; '));
+    }
+
+    next();
+  });
+
+  attachApiRoutes(app);
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
