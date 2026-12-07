@@ -39,6 +39,9 @@ export default defineConfig(() => {
         input: {
           main: path.resolve(import.meta.dirname, 'index.html'),
           admin: path.resolve(import.meta.dirname, 'admin.html'),
+          mentionsLegales: path.resolve(import.meta.dirname, 'mentions-legales.html'),
+          politiqueConfidentialite: path.resolve(import.meta.dirname, 'politique-confidentialite.html'),
+          cgv: path.resolve(import.meta.dirname, 'cgv.html'),
         },
       },
     },

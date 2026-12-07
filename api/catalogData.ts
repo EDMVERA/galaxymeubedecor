@@ -515,7 +515,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0119",
     "nom": "CD0119",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 399900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/qNda4DrxZAq47Clqnq8oNJtN2lMdweWNzN9ZcMfw_e50c3c07.webp"
@@ -523,7 +523,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0121",
     "nom": "CD0121",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 399900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/OvwW1FW35rdmJxzhBAGlBqFqq6KjL3mdL3JbY6HF_c85e37ca.webp"
@@ -531,7 +531,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0120",
     "nom": "CD0120",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 399900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/75JbUPcnkDr1VsOiEMX4yPuco51hFvjZpWVAf55B_e16c1d88.webp"
@@ -539,7 +539,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0115",
     "nom": "CD0115",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 349900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/Ibqm5kxyUx7xocbCOqtLoKoqzMQCJSx9RT83MTUJ_ece2a7b8.webp"
@@ -547,7 +547,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0118",
     "nom": "CD0118",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 349900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/7pBWJ666XdmxHnEUB1ipQdHBsJvlYlASr7Wfh8Gf_88e6889c.webp"
@@ -555,7 +555,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0113",
     "nom": "CD0113",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 349900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/YzNg9zOvv8ah8sbmVwru69nUgXiEXfQt9VAoRXSQ_c69df4be.webp"
@@ -563,7 +563,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0111",
     "nom": "CD0111",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 349900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/0DAFUgIs2pRUrKqxWchuiJS8jEFIfCuHnC2LW7si_7acbfd69.webp"
@@ -571,7 +571,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0129",
     "nom": "CD0129",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 749900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/RdFoyDWmWKl6lgaOm2Fol5IkNXZtWpc37s9w1yjQ_fd7f7438.webp"
@@ -579,7 +579,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0130",
     "nom": "CD0130",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 699900,
     "description": "Salon complet 6 places avec fauteuil et table centrale.",
     "image": "images/jcXvLQTuzMLE5pzazGh8Hcom2kHTftWrjASmW5f7_eff2c9e5.webp"
@@ -587,7 +587,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0131",
     "nom": "CD0131",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 599900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/XfdZ8ze7CrPEpbXk2xVwzvVDoz1KifDsftRKmNb0_08892369.webp"
@@ -595,7 +595,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0133",
     "nom": "CD0133",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 449900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/BmLhwF0JwacEbALCVwdBgrRdrkpiJO4ZqHAA7lXy_42a49414.webp"
@@ -603,7 +603,7 @@ export const CATALOG_SUMMARY: CatalogSummaryItem[] = [
   {
     "id": "CD0128",
     "nom": "CD0128",
-    "categorie": "Canapé 6places",
+    "categorie": "Canapé 6 places",
     "prix": 849900,
     "description": "Salon complet 6 places issu de la collection Galassy Meuble Décor.",
     "image": "images/Y3ejp51DJkyKSz80FC3u4qkoN1mQyL8pVbm96DPx_5d044d9e.webp"

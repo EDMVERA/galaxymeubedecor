@@ -30,6 +30,18 @@
     {
       "source": "/admin/",
       "destination": "/admin.html"
+    },
+    {
+      "source": "/mentions-legales",
+      "destination": "/mentions-legales.html"
+    },
+    {
+      "source": "/politique-confidentialite",
+      "destination": "/politique-confidentialite.html"
+    },
+    {
+      "source": "/conditions-generales-de-vente",
+      "destination": "/cgv.html"
     }
   ]
 }

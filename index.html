@@ -178,24 +178,19 @@
     .promo-marquee-viewport {
       flex: 1 1 auto;
       min-width: 0;
-      overflow: hidden;
-      mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .promo-marquee-viewport::-webkit-scrollbar { display: none; }
     .promo-marquee-track {
-      display: flex; align-items: center; width: max-content;
-      animation: promoTicker 28s linear infinite;
-      will-change: transform;
+      display: flex; align-items: center; justify-content: center;
+      width: 100%;
     }
-    #promo-bar:hover .promo-marquee-track { animation-play-state: paused; }
     .promo-marquee-group {
-      display: flex; align-items: center; gap: 34px; padding-right: 34px; white-space: nowrap;
+      display: flex; align-items: center; justify-content: center;
+      gap: 18px; white-space: nowrap; flex-wrap: nowrap;
     }
     .promo-flake { color: #E5C98E; font-size: 0.95rem; }
-    @keyframes promoTicker {
-      from { transform: translateX(0); }
-      to { transform: translateX(-50%); }
-    }
     .promo-right-actions {
       display: flex; align-items: center; gap: 10px; flex-shrink: 0;
     }
@@ -300,14 +295,23 @@
     }
     .cart-badge.has-items { background: var(--christmas-red); }
 
-    .btn-whatsapp-header {
-      height: 44px; padding: 0 16px; border-radius: 12px;
+    .btn-header-order {
+      height: 44px; padding: 0 16px; border-radius: 12px; border: 0;
       background: var(--ink); color: #FFF;
       display: inline-flex; align-items: center; gap: 8px;
-      font-size: 0.875rem; font-weight: 700; white-space: nowrap;
+      font-size: 0.875rem; font-weight: 700; white-space: nowrap; cursor: pointer;
       transition: background 0.2s, transform 0.18s;
     }
-    .btn-whatsapp-header:hover { background: #262320; transform: translateY(-1px); }
+    .btn-header-order:hover { background: #262320; transform: translateY(-1px); }
+
+    .btn-header-question {
+      min-height: 36px; padding: 0 10px; border-radius: 9px;
+      border: 1px solid var(--hairline); background: transparent; color: var(--ink-muted);
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+    .btn-header-question:hover { color: var(--ink); border-color: var(--brass); background: rgba(184, 146, 74, 0.08); }
 
     .btn-burger {
       display: none; width: 44px; height: 44px; border-radius: 12px;
@@ -317,7 +321,7 @@
 
     @media (max-width: 1060px) {
       .header-utility { display: none; }
-      .nav-links, .btn-whatsapp-header { display: none; }
+      .nav-links, .btn-header-order, .btn-header-question { display: none; }
       .btn-burger { display: inline-flex; }
       .site-header-wrap { padding: 0 10px; top: calc(var(--promo-h) + 6px); }
       .header-main { padding: 7px 12px; }
@@ -624,7 +628,13 @@
       border-bottom: 1px solid rgba(184, 146, 74, 0.25);
     }
     .credit-grid {
-      display: grid; grid-template-columns: 1.05fr 1fr; gap: 36px; align-items: center;
+      display: grid; grid-template-columns: 1fr; gap: 28px; align-items: center;
+    }
+    .sim-section-grid {
+      display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 32px; align-items: center;
+    }
+    @media (max-width: 1024px) {
+      .sim-section-grid { grid-template-columns: 1fr; gap: 24px; }
     }
     .credit-steps {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px;
@@ -853,23 +863,34 @@
     }
     .catalog-count { font-size: 0.9rem; font-weight: 700; color: var(--ink-muted); white-space: nowrap; }
 
-    /* Visual Category Universe Strip */
+    /* Visual Category Universe Directory (all 14 universes visible) */
+    .universes-directory-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+      font-size: 0.95rem; color: var(--ink-muted);
+    }
+    .universes-directory-head strong { color: var(--ink); font-size: 1.02rem; }
     .universe-strip {
-      display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 16px;
-      margin-bottom: 18px; scroll-snap-type: x proximity;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 12px;
+      padding: 4px 0 18px;
+      margin-bottom: 18px;
     }
     .universe-card {
-      flex: 0 0 156px; scroll-snap-align: start;
       background: #FFF; border: 1px solid var(--hairline); border-radius: 16px;
       overflow: hidden; cursor: pointer; text-align: left; padding: 0;
       transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s;
     }
     .universe-card:hover { transform: translateY(-3px); border-color: var(--brass); }
     .universe-card.is-active { border-color: var(--ink); box-shadow: 0 10px 24px -10px rgba(15,14,13,0.28); }
-    .universe-card img { width: 100%; height: 100px; object-fit: cover; object-position: center center; }
+    .universe-card img { width: 100%; height: 94px; object-fit: cover; object-position: center center; }
     .universe-card-meta { padding: 10px 11px; }
     .universe-card-name { font-weight: 800; font-size: 0.875rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .universe-card-count { font-size: 0.875rem; color: var(--ink-muted); font-weight: 600; }
+    @media (max-width: 520px) {
+      .universe-strip { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    }
 
     /* Dedicated Category-by-Category Editorial Carousels */
     .category-chapters-stack {
@@ -974,6 +995,20 @@
     .product-title {
       font-weight: 800; font-size: 1.05rem; margin: 4px 0 6px; cursor: pointer;
     }
+    .product-card-desc {
+      font-size: 0.84rem; color: var(--ink-muted); margin: 0 0 8px; line-height: 1.4;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .product-card-specs {
+      font-size: 0.8rem; color: var(--ink-muted); margin: 0 0 10px;
+      padding: 7px 9px; border-radius: 10px; background: rgba(15, 14, 13, 0.04);
+      display: flex; flex-direction: column; gap: 2px; line-height: 1.35;
+    }
+    .cat-chapter.theme-obsidian .product-card-desc,
+    .cat-chapter.theme-obsidian .product-card-specs {
+      color: rgba(245, 241, 234, 0.78);
+      background: rgba(255, 255, 255, 0.06);
+    }
     .product-price-wrap { margin-bottom: 10px; }
     .price-current { font-weight: 800; font-size: 1.08rem; color: var(--ink); }
     .price-old { text-decoration: line-through; color: var(--ink-soft); font-size: 0.9rem; margin-right: 7px; }
@@ -1023,13 +1058,21 @@
       max-width: 880px; margin: 28px auto 0;
     }
     .step-progress-bar {
-      display: flex; gap: 8px; margin-bottom: 24px;
+      display: flex; gap: 8px; margin-bottom: 10px;
     }
     .step-seg {
       flex: 1; height: 5px; border-radius: 999px; background: rgba(15, 14, 13, 0.1);
       transition: background 0.3s;
     }
     .step-seg.is-done { background: var(--brass); }
+    .custom-steps-labels {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+      margin-bottom: 20px; font-size: 0.8rem; font-weight: 700; color: var(--ink-soft);
+    }
+    .custom-steps-labels span.is-current { color: var(--ink); }
+    @media (max-width: 640px) {
+      .custom-steps-labels { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    }
     .choice-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
     }
@@ -1309,15 +1352,7 @@
           <span class="promo-flake" aria-hidden="true">❄</span>
           <span class="promo-hours-item">Ouvert tous les jours : 07h30 – 21h00</span>
           <span class="promo-flake" aria-hidden="true">❄</span>
-          <span>Showroom Calavi-Kpota, Abomey-Calavi · Paiement en 1/3 aujourd’hui, le reste jusqu’à 6 mois</span>
-        </div>
-        <div class="promo-marquee-group" aria-hidden="true">
-          <span class="promo-flake">❄</span>
-          <span class="promo-msg-item">Joyeuses fêtes chez GALASSY MEUBLE DÉCOR</span>
-          <span class="promo-flake">❄</span>
-          <span class="promo-hours-item">Ouvert tous les jours : 07h30 – 21h00</span>
-          <span class="promo-flake">❄</span>
-          <span>Showroom Calavi-Kpota, Abomey-Calavi · Paiement en 1/3 aujourd’hui, le reste jusqu’à 6 mois</span>
+          <span>Showroom Calavi-Kpota, Abomey-Calavi · Paiement 1/3 aujourd’hui, le reste jusqu’à 6 mois</span>
         </div>
       </div>
     </div>
@@ -1374,8 +1409,11 @@
             <span class="hidden-mobile-label">Panier</span>
             <span id="header-cart-count" class="cart-badge">0</span>
           </button>
-          <a id="header-wa-btn" href="https://wa.me/22959537793?text=Bonjour%20GALASSY%20MEUBLE%20D%C3%89COR%2C%20j%27ai%20une%20question%20avant%20d%27acheter." target="_blank" rel="noopener noreferrer" class="btn-whatsapp-header">
-            Question / Commander
+          <button type="button" id="header-order-btn" class="btn-header-order">
+            Commander
+          </button>
+          <a id="header-wa-btn" href="https://wa.me/22959537793?text=Bonjour%20GALASSY%20MEUBLE%20D%C3%89COR%2C%20j%27ai%20une%20question%20avant%20d%27acheter." target="_blank" rel="noopener noreferrer" class="btn-header-question">
+            Une question ?
           </a>
           <button type="button" id="burger-btn" class="btn-burger" aria-label="Ouvrir le menu" aria-expanded="false">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -1404,8 +1442,8 @@
         <button type="button" id="mobile-close-btn" style="width:44px;height:44px;border-radius:10px;border:1px solid var(--hairline);background:#FFF;font-size:1.3rem;cursor:pointer;" aria-label="Fermer le menu">×</button>
       </div>
       <nav class="mobile-nav-list">
-        <a href="#catalogue" class="mobile-nav-link">Collection (85 modèles)</a>
-        <a href="#credit" class="mobile-nav-link">Simulateur crédit 1/3 + 6 mois</a>
+        <a href="#catalogue" class="mobile-nav-link">Collection (14 univers · 85 modèles)</a>
+        <a href="#simulateur-credit" class="mobile-nav-link">Simulateur crédit 1/3 + 6 mois</a>
         <a href="#sur-mesure" class="mobile-nav-link">Création sur mesure</a>
         <a href="#faq" class="mobile-nav-link">Questions fréquentes</a>
         <a href="#showroom" class="mobile-nav-link">Showroom Calavi-Kpota</a>
@@ -1413,7 +1451,8 @@
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <p style="font-size:0.9rem;color:var(--ink-muted);margin:0;">Calavi-Kpota, immeuble après SOS, direction UAC · Sans création de compte</p>
-      <a href="https://wa.me/22959537793?text=Bonjour%20GALASSY%20MEUBLE%20D%C3%89COR%2C%20j%27ai%20une%20question%20avant%20d%27acheter." target="_blank" rel="noopener noreferrer" class="btn-primary" style="width:100%;">Posez votre question avant d’acheter</a>
+      <button type="button" id="mobile-order-btn" class="btn-primary" style="width:100%;">Commander (ouvrir le panier)</button>
+      <a href="https://wa.me/22959537793?text=Bonjour%20GALASSY%20MEUBLE%20D%C3%89COR%2C%20j%27ai%20une%20question%20avant%20d%27acheter." target="_blank" rel="noopener noreferrer" class="btn-outline" style="width:100%;font-size:0.86rem;">Une question ? Écrire sur WhatsApp</a>
     </div>
   </aside>
 
@@ -1436,9 +1475,9 @@
         <div class="hero-bottom-bar">
           <div>
             <div class="hero-meta-top">
-              <span id="hero-slide-index" class="tabular">01 / 03</span>
+              <span id="hero-slide-index" class="tabular">À la une 01 / 03 · 85 modèles au catalogue</span>
               <span>•</span>
-              <span id="hero-slide-cat">Canapé 6places</span>
+              <span id="hero-slide-cat">Canapé 6 places</span>
             </div>
             <div class="hero-title-row">
               <h1 class="hero-product-name" id="hero-slide-name">CD0130</h1>
@@ -1451,7 +1490,7 @@
               <span><strong>Paiement 1/3 aujourd’hui</strong> <span id="hero-slide-credit-summary" class="tabular"></span></span>
             </div>
             <div class="hero-cta-group">
-              <button type="button" id="hero-explore-btn" class="btn-primary">Explorer le catalogue ↓</button>
+              <button type="button" id="hero-explore-btn" class="btn-primary">Explorer le catalogue (85 modèles) ↓</button>
               <button type="button" id="hero-view-btn" class="btn-outline">Voir ce meuble</button>
             </div>
           </div>
@@ -1467,7 +1506,7 @@
       </div>
     </section>
 
-    <!-- 4. BANDEAU CRÉDIT & MINI-SIMULATEUR -->
+    <!-- 4. BANDEAU CRÉDIT EXPLICATIF (3 ÉTAPES — LE SIMULATEUR EST APRÈS LE CATALOGUE) -->
     <section id="credit" aria-labelledby="credit-heading">
       <div class="section-wrap">
         <div class="credit-grid">
@@ -1477,7 +1516,7 @@
               1/3 aujourd’hui, le reste jusqu’à 6 mois
             </h2>
             <p class="section-lead" style="color:rgba(245,241,234,0.78);">
-              Meublez votre salon, votre chambre ou votre bureau sans bloquer votre budget. Choisissez votre pièce et répartissez les 2/3 restants sur la durée qui vous convient.
+              Meublez votre salon, votre chambre ou votre bureau sans bloquer votre budget. Choisissez votre pièce parmi nos 14 univers (85 modèles) et répartissez les 2/3 restants sur la durée qui vous convient.
             </p>
             <div class="credit-steps">
               <div class="credit-step-card">
@@ -1496,9 +1535,104 @@
                 <p class="credit-step-desc">Réglez les 2/3 restants à votre rythme sur 1 à 6 mensualités.</p>
               </div>
             </div>
+            <div style="margin-top:22px;">
+              <a href="#simulateur-credit" class="btn-brass">Accéder au simulateur de crédit ↓</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. RUBAN 3D AU SCROLL (VANTE) + FALLBACK ATRIUM -->
+    <section id="ribbon-section" aria-label="Vitrine en mouvement">
+      <div class="ribbon-pin-track" id="ribbon-pin-track">
+        <div class="ribbon-pin-sticky">
+          <div class="ribbon-cross-title ribbon-cross-top" id="ribbon-title-top">
+            Des meubles qui font un chez-soi
+          </div>
+          <canvas id="ribbon-canvas" aria-hidden="true"></canvas>
+          <div class="ribbon-cross-title ribbon-cross-bottom" id="ribbon-title-bottom">
+            payés à votre rythme
+          </div>
+        </div>
+      </div>
+
+      <!-- Fallback Atrium (uniquement si pas de WebGL / prefers-reduced-motion) -->
+      <div class="atrium-marquee-wrap" id="atrium-fallback">
+        <span class="eyebrow">Atelier &amp; Sélection GALASSY MEUBLE DÉCOR</span>
+        <h2 class="section-title">Des meubles qui font un chez-soi, <em>payés à votre rythme</em></h2>
+        <div class="atrium-cols" id="atrium-cols"></div>
+      </div>
+
+      <!-- 6-item interactive showcase grid -->
+      <div class="showcase-grid-section">
+        <span class="eyebrow">Sélection atelier · 6 pièces phares (sur 85 modèles du catalogue)</span>
+        <h2 class="section-title" style="font-size:clamp(1.7rem,3vw,2.4rem);">Découvrez 6 pièces phares en détail</h2>
+        <div class="showcase-grid-6" id="showcase-grid-6"></div>
+      </div>
+    </section>
+
+    <!-- 6. CATALOGUE COMPLET PAR UNIVERS & CARROUSELS -->
+    <section id="catalogue" class="section-wrap" aria-labelledby="catalogue-heading">
+      <span class="eyebrow" id="catalogue-eyebrow">Catalogue officiel GALASSY MEUBLE DÉCOR · 14 univers · 85 modèles · Sans création de compte</span>
+      <h2 id="catalogue-heading" class="section-title">Explorez nos 14 univers (85 modèles)</h2>
+      <p class="section-lead">
+        Chaque univers possède sa propre galerie dédiée. Choisissez l’un des 14 univers ci-dessous ou recherchez un modèle précis.
+      </p>
+
+      <div class="catalog-promise-bar">
+        <div>
+          <strong style="color:var(--hero-sable);">Avec 1/3 du prix, repartez avec votre meuble aujourd’hui</strong>
+          <span style="display:block;font-size:0.9rem;opacity:0.86;">Les 2/3 restants sont soldés progressivement sur jusqu’à 6 mois · Fabrication en 20 jours.</span>
+        </div>
+        <a href="#simulateur-credit" class="btn-brass" style="white-space:nowrap;">Calculer mes mensualités ↓</a>
+      </div>
+
+      <div class="catalog-controls-sticky">
+        <div class="cat-pills-scroll" id="category-tabs" role="tablist" aria-label="Catégories de meubles"></div>
+        <div class="filter-inputs-row">
+          <input type="search" id="catalog-search" class="filter-input" placeholder="Rechercher par nom, code (ex. CD0130, LA0080)..." aria-label="Rechercher un meuble" />
+          <select id="catalog-budget" class="filter-select" aria-label="Filtrer par budget">
+            <option value="all">Tous les budgets</option>
+            <option value="low">Moins de 150 000 FCFA</option>
+            <option value="mid">150 000 – 400 000 FCFA</option>
+            <option value="high">Plus de 400 000 FCFA</option>
+            <option value="quote">Prix sur demande</option>
+          </select>
+          <select id="catalog-sort" class="filter-select" aria-label="Trier les meubles">
+            <option value="featured">Nouveautés</option>
+            <option value="price-asc">Prix croissant</option>
+            <option value="price-desc">Prix décroissant</option>
+          </select>
+          <span id="catalog-count" class="catalog-count tabular">85 meubles</span>
+        </div>
+      </div>
+
+      <div class="universes-directory-head">
+        <strong id="universes-directory-title">Les 14 univers du catalogue (85 modèles) :</strong>
+        <span>Cliquez sur un univers pour afficher directement ses modèles</span>
+      </div>
+      <div class="universe-strip" id="universe-strip" aria-label="Liste complète des 14 univers du catalogue"></div>
+      <div id="catalog-stage"></div>
+    </section>
+
+    <!-- 6B. SIMULATEUR DE CRÉDIT INTERACTIF (APRÈS LE CATALOGUE) -->
+    <section id="simulateur-credit" aria-labelledby="sim-heading" style="background:var(--ink);color:var(--bg-ivory);border-top:1px solid rgba(184,146,74,0.25);border-bottom:1px solid rgba(184,146,74,0.25);">
+      <div class="section-wrap">
+        <div class="sim-section-grid">
+          <div>
+            <span class="eyebrow" style="color:var(--hero-sable);">Simulateur interactif 1/3 + jusqu’à 6 mois</span>
+            <h2 id="sim-heading" class="section-title" style="color:#FAF6EE;">
+              Estimez votre acompte et vos mensualités
+            </h2>
+            <p class="section-lead" style="color:rgba(245,241,234,0.8);">
+              Sélectionnez n’importe quel modèle du catalogue ou saisissez le montant de votre projet pour connaître immédiatement votre acompte d’un tiers et le détail de vos mensualités sur 1 à 6 mois.
+            </p>
+            <div style="margin-top:18px;font-size:0.92rem;color:rgba(245,241,234,0.78);">
+              ✓ Aucune carte bancaire demandée sur le site · ✓ Fabrication en 20 jours · ✓ Validation directe au showroom ou avec un conseiller.
+            </div>
           </div>
 
-          <!-- Shared Mini-Simulator -->
           <div class="sim-box" id="banner-simulator">
             <h3 style="margin:0 0 14px;font-family:var(--font-serif);font-size:1.65rem;">Simulateur de crédit</h3>
             <div class="sim-field-row">
@@ -1543,83 +1677,14 @@
       </div>
     </section>
 
-    <!-- 5. RUBAN 3D AU SCROLL (VANTE) + FALLBACK ATRIUM -->
-    <section id="ribbon-section" aria-label="Vitrine en mouvement">
-      <div class="ribbon-pin-track" id="ribbon-pin-track">
-        <div class="ribbon-pin-sticky">
-          <div class="ribbon-cross-title ribbon-cross-top" id="ribbon-title-top">
-            Des meubles qui font un chez-soi
-          </div>
-          <canvas id="ribbon-canvas" aria-hidden="true"></canvas>
-          <div class="ribbon-cross-title ribbon-cross-bottom" id="ribbon-title-bottom">
-            payés à votre rythme
-          </div>
-        </div>
-      </div>
-
-      <!-- Fallback Atrium (uniquement si pas de WebGL / prefers-reduced-motion) -->
-      <div class="atrium-marquee-wrap" id="atrium-fallback">
-        <span class="eyebrow">Atelier &amp; Sélection GALASSY MEUBLE DÉCOR</span>
-        <h2 class="section-title">Des meubles qui font un chez-soi, <em>payés à votre rythme</em></h2>
-        <div class="atrium-cols" id="atrium-cols"></div>
-      </div>
-
-      <!-- 6-item interactive showcase grid -->
-      <div class="showcase-grid-section">
-        <span class="eyebrow">6 pièces sélectionnées</span>
-        <h2 class="section-title" style="font-size:clamp(1.7rem,3vw,2.4rem);">Découvrez nos pièces phares en détail</h2>
-        <div class="showcase-grid-6" id="showcase-grid-6"></div>
-      </div>
-    </section>
-
-    <!-- 6. CATALOGUE COMPLET PAR UNIVERS & CARROUSELS -->
-    <section id="catalogue" class="section-wrap" aria-labelledby="catalogue-heading">
-      <span class="eyebrow">Catalogue officiel GALASSY MEUBLE DÉCOR · 14 univers · Sans création de compte</span>
-      <h2 id="catalogue-heading" class="section-title">Explorez chaque univers en détail</h2>
-      <p class="section-lead">
-        Chaque catégorie possède sa propre galerie dédiée. Faites défiler les modèles ou sélectionnez un univers précis.
-      </p>
-
-      <div class="catalog-promise-bar">
-        <div>
-          <strong style="color:var(--hero-sable);">Avec 1/3 du prix, repartez avec votre meuble aujourd’hui</strong>
-          <span style="display:block;font-size:0.9rem;opacity:0.86;">Les 2/3 restants sont soldés progressivement sur jusqu’à 6 mois · Paiement au showroom ou avec un conseiller.</span>
-        </div>
-        <a href="#credit" class="btn-brass" style="white-space:nowrap;">Calculer mes mensualités →</a>
-      </div>
-
-      <div class="catalog-controls-sticky">
-        <div class="cat-pills-scroll" id="category-tabs" role="tablist" aria-label="Catégories de meubles"></div>
-        <div class="filter-inputs-row">
-          <input type="search" id="catalog-search" class="filter-input" placeholder="Rechercher par nom, code (ex. CD0130, LA0080)..." aria-label="Rechercher un meuble" />
-          <select id="catalog-budget" class="filter-select" aria-label="Filtrer par budget">
-            <option value="all">Tous les budgets</option>
-            <option value="low">Moins de 150 000 FCFA</option>
-            <option value="mid">150 000 – 400 000 FCFA</option>
-            <option value="high">Plus de 400 000 FCFA</option>
-            <option value="quote">Prix sur demande</option>
-          </select>
-          <select id="catalog-sort" class="filter-select" aria-label="Trier les meubles">
-            <option value="featured">Nouveautés</option>
-            <option value="price-asc">Prix croissant</option>
-            <option value="price-desc">Prix décroissant</option>
-          </select>
-          <span id="catalog-count" class="catalog-count tabular">85 meubles</span>
-        </div>
-      </div>
-
-      <div class="universe-strip" id="universe-strip" aria-label="Aperçu visuel des catégories"></div>
-      <div id="catalog-stage"></div>
-    </section>
-
     <!-- 7. SUR MESURE -->
     <section id="sur-mesure" aria-labelledby="custom-heading">
       <div class="section-wrap">
         <div style="text-align:center;max-width:680px;margin:0 auto;">
-          <span class="eyebrow">Confection dans nos ateliers</span>
+          <span class="eyebrow">Confection dans nos ateliers · Fabrication en 20 jours</span>
           <h2 id="custom-heading" class="section-title">Votre meuble sur mesure</h2>
           <p class="section-lead" style="margin:0 auto;">
-            Décrivez votre besoin en 4 étapes simples et recevez une proposition personnalisée directement sur WhatsApp, sans création de compte.
+            Décrivez votre besoin en 4 étapes simples (type, matière et couleur, dimensions et budget, envoi) et recevez une proposition personnalisée directement sur WhatsApp, sans création de compte.
           </p>
         </div>
 
@@ -1630,7 +1695,25 @@
             <div class="step-seg" data-seg="3"></div>
             <div class="step-seg" data-seg="4"></div>
           </div>
-          <div id="custom-step-container"></div>
+          <div class="custom-steps-labels" id="custom-steps-labels">
+            <span class="is-current" data-label-step="1">1. Type de meuble</span>
+            <span data-label-step="2">2. Matière &amp; couleur</span>
+            <span data-label-step="3">3. Dimensions &amp; budget</span>
+            <span data-label-step="4">4. Envoi WhatsApp</span>
+          </div>
+          <div id="custom-step-container">
+            <h3 style="margin:0 0 14px;font-family:var(--font-serif);font-size:1.6rem;">1. Quel type de meuble souhaitez-vous créer ?</h3>
+            <div class="choice-grid">
+              <button type="button" class="choice-btn is-selected" data-type="Canapé">Canapé</button>
+              <button type="button" class="choice-btn" data-type="Lit adulte / enfant">Lit adulte / enfant</button>
+              <button type="button" class="choice-btn" data-type="Meuble cuisine">Meuble cuisine</button>
+              <button type="button" class="choice-btn" data-type="Décor TV / Ensemble TV">Décor TV / Ensemble TV</button>
+              <button type="button" class="choice-btn" data-type="Armoire / Dressing">Armoire / Dressing</button>
+              <button type="button" class="choice-btn" data-type="Table à manger / basse">Table à manger / basse</button>
+              <button type="button" class="choice-btn" data-type="Bureau / Coiffeuse">Bureau / Coiffeuse</button>
+              <button type="button" class="choice-btn" data-type="Autre meuble">Autre meuble</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1676,7 +1759,7 @@
             <span class="faq-chevron" aria-hidden="true">+</span>
           </button>
           <div class="faq-panel">
-            Selon le modèle choisi (en stock au showroom ou confection sur mesure dans nos ateliers), le délai exact est à préciser avec un conseiller avant la validation de votre commande.
+            Le délai de fabrication est de <strong>20 jours</strong> à compter de la validation de votre commande. Pour les modèles déjà exposés en stock au showroom de Calavi-Kpota, le retrait ou la livraison peut se faire plus rapidement — votre conseiller vous le confirme dès votre demande.
           </div>
         </div>
         <div class="faq-item">
@@ -1791,8 +1874,8 @@
       <div>
         <strong style="color:#FAF6EE;">Navigation</strong>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-          <a href="#catalogue" style="padding:4px 0;">Collection</a>
-          <a href="#credit" style="padding:4px 0;">Simulateur crédit</a>
+          <a href="#catalogue" style="padding:4px 0;">Collection (14 univers · 85 modèles)</a>
+          <a href="#simulateur-credit" style="padding:4px 0;">Simulateur crédit</a>
           <a href="#sur-mesure" style="padding:4px 0;">Meubles sur mesure</a>
           <a href="#faq" style="padding:4px 0;">Questions fréquentes</a>
           <a href="#showroom" style="padding:4px 0;">Showroom Calavi-Kpota</a>
@@ -1806,9 +1889,13 @@
         <div id="footer-socials"></div>
       </div>
     </div>
-    <div style="max-width:1280px;margin:26px auto 0;padding-top:18px;border-top:1px solid rgba(245,241,234,0.12);font-size:0.875rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-      <span>© <span id="footer-year"></span> GALASSY MEUBLE DÉCOR — Tous droits réservés.</span>
-      <span>Abomey-Calavi, Bénin · Paiement en personne ou avec un conseiller</span>
+    <div style="max-width:1280px;margin:26px auto 0;padding-top:18px;border-top:1px solid rgba(245,241,234,0.12);font-size:0.875rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <span>© <span id="footer-year"></span> GALASSY MEUBLE DÉCOR — Abomey-Calavi, Bénin · Paiement en personne ou avec un conseiller</span>
+      <nav aria-label="Informations légales" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        <a href="/mentions-legales" style="color:rgba(245,241,234,0.82);text-decoration:underline;">Mentions légales</a>
+        <a href="/politique-confidentialite" style="color:rgba(245,241,234,0.82);text-decoration:underline;">Politique de confidentialité</a>
+        <a href="/conditions-generales-de-vente" style="color:rgba(245,241,234,0.82);text-decoration:underline;">Conditions générales de vente</a>
+      </nav>
     </div>
   </footer>
 
@@ -1886,7 +1973,7 @@
 
     const CATEGORIES_ORDER = [
       'Tout',
-      'Canapé 6places',
+      'Canapé 6 places',
       "Canapé d'angle",
       'Lit Adulte',
       'Meuble cuisine',
@@ -1988,19 +2075,19 @@
       { id: 'PRODUIT-TEST-1', nom: 'Produit test 1', categorie: "Canapé d'angle", prix: null, images: ['images/XKDuPwYKmai0SXMVYtnahiER6Qw0end5jYdotF2u_8e3d7fa2.webp'], description: 'Fauteuil de la collection GMD (tarif à confirmer avec un conseiller).', verify: true },
       { id: 'ANGLE-TEST', nom: 'angle test', categorie: "Canapé d'angle", prix: null, images: ['images/peQfPWeJuTrRLjjmtwzqYInDzrH4ZFVgFP74Ocll_396b9ea7.webp'], description: "Canapé d'angle de la collection GMD (tarif à confirmer avec un conseiller).", verify: true },
 
-      // Canapé 6places (12)
-      { id: 'CD0119', nom: 'CD0119', categorie: 'Canapé 6places', prix: 399900, images: ['images/qNda4DrxZAq47Clqnq8oNJtN2lMdweWNzN9ZcMfw_e50c3c07.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0121', nom: 'CD0121', categorie: 'Canapé 6places', prix: 399900, images: ['images/OvwW1FW35rdmJxzhBAGlBqFqq6KjL3mdL3JbY6HF_c85e37ca.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0120', nom: 'CD0120', categorie: 'Canapé 6places', prix: 399900, images: ['images/75JbUPcnkDr1VsOiEMX4yPuco51hFvjZpWVAf55B_e16c1d88.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0115', nom: 'CD0115', categorie: 'Canapé 6places', prix: 349900, images: ['images/Ibqm5kxyUx7xocbCOqtLoKoqzMQCJSx9RT83MTUJ_ece2a7b8.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0118', nom: 'CD0118', categorie: 'Canapé 6places', prix: 349900, images: ['images/7pBWJ666XdmxHnEUB1ipQdHBsJvlYlASr7Wfh8Gf_88e6889c.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0113', nom: 'CD0113', categorie: 'Canapé 6places', prix: 349900, images: ['images/YzNg9zOvv8ah8sbmVwru69nUgXiEXfQt9VAoRXSQ_c69df4be.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0111', nom: 'CD0111', categorie: 'Canapé 6places', prix: 349900, images: ['images/0DAFUgIs2pRUrKqxWchuiJS8jEFIfCuHnC2LW7si_7acbfd69.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0129', nom: 'CD0129', categorie: 'Canapé 6places', prix: 749900, images: ['images/RdFoyDWmWKl6lgaOm2Fol5IkNXZtWpc37s9w1yjQ_fd7f7438.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0130', nom: 'CD0130', categorie: 'Canapé 6places', prix: 699900, images: ['images/jcXvLQTuzMLE5pzazGh8Hcom2kHTftWrjASmW5f7_eff2c9e5.webp'], description: 'Salon complet 6 places avec fauteuil et table centrale.', verify: false },
-      { id: 'CD0131', nom: 'CD0131', categorie: 'Canapé 6places', prix: 599900, images: ['images/XfdZ8ze7CrPEpbXk2xVwzvVDoz1KifDsftRKmNb0_08892369.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0133', nom: 'CD0133', categorie: 'Canapé 6places', prix: 449900, images: ['images/BmLhwF0JwacEbALCVwdBgrRdrkpiJO4ZqHAA7lXy_42a49414.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
-      { id: 'CD0128', nom: 'CD0128', categorie: 'Canapé 6places', prix: 849900, images: ['images/Y3ejp51DJkyKSz80FC3u4qkoN1mQyL8pVbm96DPx_5d044d9e.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      // Canapé 6 places (12)
+      { id: 'CD0119', nom: 'CD0119', categorie: 'Canapé 6 places', prix: 399900, images: ['images/qNda4DrxZAq47Clqnq8oNJtN2lMdweWNzN9ZcMfw_e50c3c07.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0121', nom: 'CD0121', categorie: 'Canapé 6 places', prix: 399900, images: ['images/OvwW1FW35rdmJxzhBAGlBqFqq6KjL3mdL3JbY6HF_c85e37ca.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0120', nom: 'CD0120', categorie: 'Canapé 6 places', prix: 399900, images: ['images/75JbUPcnkDr1VsOiEMX4yPuco51hFvjZpWVAf55B_e16c1d88.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0115', nom: 'CD0115', categorie: 'Canapé 6 places', prix: 349900, images: ['images/Ibqm5kxyUx7xocbCOqtLoKoqzMQCJSx9RT83MTUJ_ece2a7b8.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0118', nom: 'CD0118', categorie: 'Canapé 6 places', prix: 349900, images: ['images/7pBWJ666XdmxHnEUB1ipQdHBsJvlYlASr7Wfh8Gf_88e6889c.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0113', nom: 'CD0113', categorie: 'Canapé 6 places', prix: 349900, images: ['images/YzNg9zOvv8ah8sbmVwru69nUgXiEXfQt9VAoRXSQ_c69df4be.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0111', nom: 'CD0111', categorie: 'Canapé 6 places', prix: 349900, images: ['images/0DAFUgIs2pRUrKqxWchuiJS8jEFIfCuHnC2LW7si_7acbfd69.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0129', nom: 'CD0129', categorie: 'Canapé 6 places', prix: 749900, images: ['images/RdFoyDWmWKl6lgaOm2Fol5IkNXZtWpc37s9w1yjQ_fd7f7438.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0130', nom: 'CD0130', categorie: 'Canapé 6 places', prix: 699900, images: ['images/jcXvLQTuzMLE5pzazGh8Hcom2kHTftWrjASmW5f7_eff2c9e5.webp'], description: 'Salon complet 6 places avec fauteuil et table centrale.', verify: false },
+      { id: 'CD0131', nom: 'CD0131', categorie: 'Canapé 6 places', prix: 599900, images: ['images/XfdZ8ze7CrPEpbXk2xVwzvVDoz1KifDsftRKmNb0_08892369.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0133', nom: 'CD0133', categorie: 'Canapé 6 places', prix: 449900, images: ['images/BmLhwF0JwacEbALCVwdBgrRdrkpiJO4ZqHAA7lXy_42a49414.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
+      { id: 'CD0128', nom: 'CD0128', categorie: 'Canapé 6 places', prix: 849900, images: ['images/Y3ejp51DJkyKSz80FC3u4qkoN1mQyL8pVbm96DPx_5d044d9e.webp'], description: 'Salon complet 6 places issu de la collection Galassy Meuble Décor.', verify: false },
 
       // Bureau (5)
       { id: 'BU0001', nom: 'BU0001', categorie: 'Bureau', prix: null, images: ['images/kDfVvsL1Za10bcC8VRSNsbKC8A3Nfy85TGsCAegf_e9545237.webp'], description: 'Modèle BU0001 — catégorie et tarif à vérifier avec un conseiller GMD.', verify: true },
@@ -2016,16 +2103,6 @@
       { id: 'CA0009', nom: 'CA0009 (Test)', categorie: 'Armoir', prix: null, images: ['images/EPyzdlwHz014Yq6QNDVul7WObp6vv6oQfumyTACc_f1acb0d0.webp'], description: 'Vignette Test sur capture (315 000 FCFA mentionné sur vignette CA0009 — à vérifier).', verify: true, hideFromShowcase: true },
       { id: 'AA0065', nom: 'AA0065', categorie: 'Armoir', prix: 267000, images: ['images/LgNBLYi4YNDCHQpVMDK65zptwNQWNCnUXsjq7c1u_99737025.webp'], description: 'Armoire issue de la collection Galassy Meuble Décor.', verify: false }
     ];
-
-    function deepFreeze(obj) {
-      if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
-        Object.freeze(obj);
-        Object.keys(obj).forEach((key) => deepFreeze(obj[key]));
-      }
-      return obj;
-    }
-    deepFreeze(CONFIG);
-    deepFreeze(PRODUCTS);
 
     /* Hook propre pour intégration future Mobile Money (MTN / Moov / Celtiis) */
     window.GMD_PAYMENT_ADAPTER = {
@@ -2078,7 +2155,7 @@
       const selectEl = document.getElementById('sim-product-select');
       const amountEl = document.getElementById('sim-amount-input');
       const rangeEl = document.getElementById('sim-months-range');
-      const sectionEl = document.getElementById('credit');
+      const sectionEl = document.getElementById('simulateur-credit') || document.getElementById('credit');
       if (selectEl && amountEl && rangeEl) {
         const p = getProductById(productId);
         const eff = getDiscountedPrice(p?.prix);
@@ -2092,6 +2169,22 @@
         selectEl.dispatchEvent(new Event('change'));
       }
       sectionEl?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    }
+
+    function getProductSpecs(p) {
+      const rawDesc = String(p?.description || '').trim();
+      const dimMatch = rawDesc.match(/((?:Long\.|Larg\.|Haut\.)[^).]+)/i);
+      const dimensions = (p?.dimensions && String(p.dimensions).trim())
+        || (dimMatch ? dimMatch[1].trim() : 'À préciser avec un conseiller');
+      const matiere = (p?.matiere && String(p.matiere).trim())
+        || 'À préciser avec un conseiller';
+      const delai = 'Fabrication en 20 jours';
+      return {
+        description: rawDesc || 'À préciser avec un conseiller.',
+        dimensions,
+        matiere,
+        delai
+      };
     }
 
     function getDiscountedPrice(basePrix) {
@@ -2518,7 +2611,7 @@
         const catEl = document.getElementById('hero-slide-cat');
         const nameEl = document.getElementById('hero-slide-name');
         const priceEl = document.getElementById('hero-slide-price');
-        if (idxEl) idxEl.textContent = `0${idx + 1} / 0${slides.length}`;
+        if (idxEl) idxEl.textContent = `À la une 0${idx + 1} / 0${slides.length} · ${PRODUCTS.length} modèles au catalogue`;
         if (catEl) catEl.textContent = slide.product.categorie;
         if (nameEl) nameEl.textContent = slide.product.nom;
         const effective = getDiscountedPrice(slide.product.prix);
@@ -2705,6 +2798,7 @@
       }
       const eff = getDiscountedPrice(p.prix);
       const plan = eff !== null ? computeCreditPlan(eff, 6) : null;
+      const specs = getProductSpecs(p);
 
       box.innerHTML = `
         <button type="button" class="modal-close-btn" id="zoom-close-btn" aria-label="Fermer l’aperçu">×</button>
@@ -2719,6 +2813,12 @@
               <div class="tabular" style="font-size:1.45rem;font-weight:800;color:var(--ink);">${formatFCFA(eff)}</div>
               ${plan ? `<div class="tabular" style="font-size:0.875rem;color:var(--brass-dark);font-weight:700;">Dès ${formatFCFA(plan.avance)} (1/3 aujourd’hui)</div>` : ''}
             </div>
+          </div>
+          <p style="margin:0 0 10px;font-size:0.92rem;color:var(--ink-muted);">${escapeHTML(specs.description)}</p>
+          <div class="product-card-specs" style="margin-bottom:14px;">
+            <span><strong>Dimensions :</strong> ${escapeHTML(specs.dimensions)}</span>
+            <span><strong>Matière :</strong> ${escapeHTML(specs.matiere)}</span>
+            <span><strong>Délai :</strong> ${escapeHTML(specs.delai)}</span>
           </div>
           <div class="showcase-zoom-actions">
             <button type="button" id="zoom-see-more-btn" class="btn-primary" style="flex:1 1 180px;">Voir plus →</button>
@@ -3100,6 +3200,12 @@
       const sortEl = document.getElementById('catalog-sort');
       if (!tabsEl || !stripEl || !stageEl || !countEl || !searchEl || !budgetEl || !sortEl) return;
 
+      const universeTotal = CATEGORIES_ORDER.filter((c) => c !== 'Tout').length;
+      const eyebrowEl = document.getElementById('catalogue-eyebrow');
+      if (eyebrowEl) eyebrowEl.textContent = `Catalogue officiel GALASSY MEUBLE DÉCOR · ${universeTotal} univers · ${PRODUCTS.length} modèles · Sans création de compte`;
+      const dirTitleEl = document.getElementById('universes-directory-title');
+      if (dirTitleEl) dirTitleEl.textContent = `Les ${universeTotal} univers du catalogue (${PRODUCTS.length} modèles) :`;
+
       const pct = Number(CONFIG.PROMO?.discountPercent) || 0;
 
       const sortList = (arr) => {
@@ -3140,6 +3246,7 @@
         body.className = 'product-body';
 
         const eff = getDiscountedPrice(p.prix);
+        const specs = getProductSpecs(p);
         let priceHtml = `<span class="price-current tabular">${formatFCFA(eff)}</span>`;
         if (eff !== null && pct > 0 && CONFIG.PROMO.active) {
           priceHtml = `<span class="price-old tabular">${formatFCFA(p.prix)}</span>` + priceHtml;
@@ -3155,6 +3262,12 @@
         body.innerHTML = `
           <span class="product-cat">${escapeHTML(p.categorie)}</span>
           <h3 class="product-title">${escapeHTML(p.nom)}</h3>
+          <p class="product-card-desc">${escapeHTML(specs.description)}</p>
+          <div class="product-card-specs">
+            <span><strong>Dimensions :</strong> ${escapeHTML(specs.dimensions)}</span>
+            <span><strong>Matière :</strong> ${escapeHTML(specs.matiere)}</span>
+            <span><strong>Délai :</strong> ${escapeHTML(specs.delai)}</span>
+          </div>
           <div class="product-price-wrap">${priceHtml}${creditHint}${objectionBtn}</div>
           <div class="product-actions">
             <button type="button" class="btn-card-add" data-add="${escapeHTML(p.id)}">Ajouter</button>
@@ -3413,6 +3526,7 @@
       const eff = getDiscountedPrice(p.prix);
       const pct = Number(CONFIG.PROMO?.discountPercent) || 0;
       const similar = PRODUCTS.filter((x) => x.categorie === p.categorie && x.id !== p.id).slice(0, 4);
+      const specs = getProductSpecs(p);
 
       let imgIdx = 0;
 
@@ -3430,7 +3544,12 @@
               ${eff !== null && pct > 0 && CONFIG.PROMO.active ? `<span class="price-old tabular" style="font-size:1.05rem;">${formatFCFA(p.prix)}</span>` : ''}
               <span class="tabular" style="font-size:1.55rem;font-weight:800;">${formatFCFA(eff)}</span>
             </div>
-            <p style="color:var(--ink-muted);margin:0 0 14px;">${escapeHTML(p.description)}</p>
+            <p style="color:var(--ink-muted);margin:0 0 10px;">${escapeHTML(specs.description)}</p>
+            <div class="product-card-specs" style="margin-bottom:14px;font-size:0.88rem;padding:10px 12px;">
+              <span><strong>Dimensions :</strong> ${escapeHTML(specs.dimensions)}</span>
+              <span><strong>Matière :</strong> ${escapeHTML(specs.matiere)}</span>
+              <span><strong>Délai de fabrication :</strong> ${escapeHTML(specs.delai)}</span>
+            </div>
 
             ${eff !== null ? `
               <div class="hero-promise-banner" style="background:var(--bg-warm);color:var(--ink);border-color:rgba(148,114,50,0.35);margin-bottom:12px;">
@@ -3621,7 +3740,9 @@
       const existing = cartItems.find((i) => i.id === p.id);
       if (existing) existing.qty = Math.min(99, existing.qty + safeQty);
       else cartItems.push({ id: p.id, qty: safeQty });
+      checkoutState.step = 0;
       saveCart();
+      renderCartDrawer();
       showToast(`${p.nom} ajouté au panier`);
       if (openDrawer) openCartDrawer();
     }
@@ -3735,7 +3856,9 @@
               </div>
               <button type="button" data-del="${escapeHTML(p.id)}" style="min-width:44px;min-height:44px;border:0;background:transparent;cursor:pointer;font-size:1.25rem;color:var(--ink-muted);display:grid;place-items:center;" aria-label="Retirer ${escapeHTML(p.nom)}">×</button>
             </div>
-            <div class="tabular" style="font-weight:800;margin:4px 0 8px;">${formatFCFA(eff)}</div>
+            <div class="tabular" style="font-weight:800;margin:4px 0 6px;">
+              ${formatFCFA(eff)}${eff !== null && it.qty > 1 ? ` <span style="font-size:0.84rem;font-weight:600;color:var(--ink-muted);">(${it.qty} × = ${formatFCFA(eff * it.qty)})</span>` : ''}
+            </div>
             <div class="qty-ctrl">
               <button type="button" data-dec="${escapeHTML(p.id)}" aria-label="Diminuer quantité">-</button>
               <span class="tabular" style="font-weight:700;min-width:22px;text-align:center;">${it.qty}</span>
@@ -3763,8 +3886,10 @@
         });
 
         const previewPlan = total > 0 ? computeCreditPlan(total, checkoutState.creditMonths) : null;
+        const totalQty = cartItems.reduce((sum, i) => sum + i.qty, 0);
         footEl.innerHTML = `
           ${previewPlan ? `<div class="conversion-concrete-line tabular">Avec 1/3 du prix (${formatFCFA(previewPlan.avance)}), repartez aujourd’hui — puis ${previewPlan.months} mensualités de ${formatFCFA(previewPlan.baseMens)}.</div>` : ''}
+          <div style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:8px;">Fabrication en 20 jours · ${totalQty} article${totalQty > 1 ? 's' : ''}</div>
           <div style="display:flex;justify-content:space-between;margin-bottom:12px;font-weight:800;">
             <span>Total estimé</span>
             <span class="tabular">${formatFCFA(total)}${hasQuote ? ' + sur demande' : ''}</span>
@@ -3966,6 +4091,7 @@
     function initCustomConfigurator() {
       const host = document.getElementById('custom-step-container');
       const segs = document.querySelectorAll('#custom-form-card .step-seg');
+      const stepLabels = document.querySelectorAll('#custom-steps-labels [data-label-step]');
       if (!host) return;
       const state = {
         step: 1,
@@ -3974,7 +4100,7 @@
         couleur: '',
         dimensions: '',
         budget: '',
-        delai: '2 à 3 semaines',
+        delai: '20 jours (délai standard)',
         nom: '',
         tel: '',
         notes: ''
@@ -3990,7 +4116,7 @@
         `- Couleur : ${state.couleur || 'À définir'}`,
         `- Dimensions : ${state.dimensions || 'À mesurer'}`,
         `- Budget indicatif : ${state.budget || 'À estimer'}`,
-        `- Délai souhaité : ${state.delai}`,
+        `- Délai souhaité : ${state.delai} (fabrication standard en 20 jours)`,
         state.notes ? `- Précisions : ${state.notes}` : '',
         state.nom ? `- Nom : ${state.nom}` : '',
         state.tel ? `- Téléphone : ${state.tel}` : ''
@@ -3998,6 +4124,9 @@
 
       const render = () => {
         segs.forEach((s, i) => s.classList.toggle('is-done', i < state.step));
+        stepLabels.forEach((lbl) => {
+          lbl.classList.toggle('is-current', Number(lbl.dataset.labelStep) === state.step);
+        });
 
         if (state.step === 1) {
           host.innerHTML = `
@@ -4031,7 +4160,7 @@
           withClickLock(document.getElementById('cm-next-2'), () => { state.couleur = document.getElementById('cm-couleur').value.trim(); state.step = 3; render(); });
         } else if (state.step === 3) {
           host.innerHTML = `
-            <h3 style="margin:0 0 14px;font-family:var(--font-serif);font-size:1.6rem;">3. Dimensions, budget &amp; délai souhaité</h3>
+            <h3 style="margin:0 0 14px;font-family:var(--font-serif);font-size:1.6rem;">3. Dimensions, budget &amp; délai de fabrication</h3>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
               <div>
                 <label class="sim-label" for="cm-dim">Dimensions estimées</label>
@@ -4044,10 +4173,9 @@
               <div>
                 <label class="sim-label" for="cm-delai">Délai souhaité</label>
                 <select id="cm-delai" class="sim-select">
-                  <option value="2 à 3 semaines" ${state.delai === '2 à 3 semaines' ? 'selected' : ''}>2 à 3 semaines</option>
+                  <option value="20 jours (délai standard)" ${state.delai === '20 jours (délai standard)' ? 'selected' : ''}>20 jours (délai standard)</option>
                   <option value="1 mois" ${state.delai === '1 mois' ? 'selected' : ''}>Sous 1 mois</option>
-                  <option value="Urgent / Fêtes" ${state.delai === 'Urgent / Fêtes' ? 'selected' : ''}>Pour les fêtes / dès que possible</option>
-                  <option value="Flexible" ${state.delai === 'Flexible' ? 'selected' : ''}>Flexible</option>
+                  <option value="Flexible (après 20 jours)" ${state.delai === 'Flexible (après 20 jours)' ? 'selected' : ''}>Flexible</option>
                 </select>
               </div>
             </div>
@@ -4095,9 +4223,10 @@
               </div>
             </div>
             <div style="background:var(--bg-ivory);border-radius:14px;padding:14px;margin-bottom:12px;font-size:0.9rem;">
-              <strong>${escapeHTML(state.type)}</strong> · ${escapeHTML(state.matiere)} · Couleur : ${escapeHTML(state.couleur || 'À définir')} · Dimensions : ${escapeHTML(state.dimensions || 'À mesurer')} · Délai : ${escapeHTML(state.delai)}
+              <strong>${escapeHTML(state.type)}</strong> · ${escapeHTML(state.matiere)} · Couleur : ${escapeHTML(state.couleur || 'À définir')} · Dimensions : ${escapeHTML(state.dimensions || 'À mesurer')} · Budget : ${escapeHTML(state.budget || 'À estimer')} · Délai : ${escapeHTML(state.delai)}
             </div>
             <div class="conversion-concrete-line">
+              <strong>Rappel délai de fabrication :</strong> 20 jours à compter de la validation de votre commande.<br />
               Avec 1/3 du prix convenu sur devis, repartez avec votre meuble et soldez les 2/3 restants jusqu’à 6 mois.
             </div>
             <p id="cm-step4-error" class="sim-error-msg" role="alert"></p>
@@ -4225,7 +4354,14 @@
       mBack?.addEventListener('click', () => toggleMobile(false));
       document.querySelectorAll('.mobile-nav-link').forEach((a) => a.addEventListener('click', () => toggleMobile(false)));
 
-      document.getElementById('header-cart-btn')?.addEventListener('click', openCartDrawer);
+      const openOrderFlow = () => {
+        toggleMobile(false);
+        checkoutState.step = 0;
+        openCartDrawer();
+      };
+      document.getElementById('header-cart-btn')?.addEventListener('click', openOrderFlow);
+      document.getElementById('header-order-btn')?.addEventListener('click', openOrderFlow);
+      document.getElementById('mobile-order-btn')?.addEventListener('click', openOrderFlow);
       document.getElementById('cart-close-btn')?.addEventListener('click', closeCartDrawer);
       document.getElementById('cart-backdrop')?.addEventListener('click', closeCartDrawer);
       document.getElementById('showcase-zoom-backdrop')?.addEventListener('click', (e) => {
@@ -4319,6 +4455,7 @@
 
     (function bootApp() {
       saveCart();
+      renderCartDrawer();
       initIntroAndHeroSnow();
       initPromoBar();
       initHeroSlider();

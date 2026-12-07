@@ -32,6 +32,26 @@ async function startServer(): Promise<void> {
       }
     });
 
+    const legalRoutes: Record<string, string> = {
+      '/mentions-legales': 'mentions-legales.html',
+      '/mentions-legales/': 'mentions-legales.html',
+      '/politique-confidentialite': 'politique-confidentialite.html',
+      '/politique-confidentialite/': 'politique-confidentialite.html',
+      '/conditions-generales-de-vente': 'cgv.html',
+      '/conditions-generales-de-vente/': 'cgv.html',
+    };
+
+    app.get(Object.keys(legalRoutes), async (req, res, next) => {
+      try {
+        const fileName = legalRoutes[req.path];
+        const legalHtml = fs.readFileSync(path.resolve(ROOT_DIR, fileName), 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, legalHtml);
+        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(transformed);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
 
     app.get('/', async (req, res, next) => {
@@ -49,6 +69,18 @@ async function startServer(): Promise<void> {
 
     app.get(['/admin', '/admin/'], (_req, res) => {
       res.sendFile(path.resolve(distDir, 'admin.html'));
+    });
+
+    app.get(['/mentions-legales', '/mentions-legales/'], (_req, res) => {
+      res.sendFile(path.resolve(distDir, 'mentions-legales.html'));
+    });
+
+    app.get(['/politique-confidentialite', '/politique-confidentialite/'], (_req, res) => {
+      res.sendFile(path.resolve(distDir, 'politique-confidentialite.html'));
+    });
+
+    app.get(['/conditions-generales-de-vente', '/conditions-generales-de-vente/'], (_req, res) => {
+      res.sendFile(path.resolve(distDir, 'cgv.html'));
     });
 
     app.get('*', (_req, res) => {
